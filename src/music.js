@@ -34,7 +34,7 @@ function sound(name,combo=0){
   }[name];
   if(!notes)return;
   const quick=['left','right','cw','ccw','place'].includes(name);
-  notes.forEach((n,i)=>tone(n,quick?.11:.39,quick?.058:.115,quick?'triangle':'sine',i*(name==='end'?.19:quick?.034:.076)));
+  notes.forEach((n,i)=>tone(n,quick ? .11 : .39,quick ? .058 : .115,quick?'triangle':'sine',i*(name==='end' ? .19 : quick ? .034 : .076)));
 }
 const melodies=[
   [76,0,79,0,83,81,79,0,74,0,76,0,79,0,0,0,72,0,76,79,81,0,76,0,74,0,71,0,67,0,0,0,
@@ -46,9 +46,13 @@ function music(playing){
   if(!audio||!settings.music||settings.muted||document.hidden||audio.state!=='running')return;
   if(audio.currentTime+.06<nextTime)return;
   const delay=Math.max(0,nextTime-audio.currentTime);
+  arrange(playing,beat,delay);
+  beat=(beat+1)%64;nextTime=audio.currentTime+delay+(playing ? .225 : .305);
+}
+function arrange(playing,beat,delay){
   const bass=[48,43,45,40,41,43,43,48][beat>>3];
   if(beat%4===0)tone(bass,1.15,.078,'sine',delay);
   if(beat%4===2)tone(bass+19,.57,.036,'triangle',delay);
   tone(melodies[+playing][beat],.55,.045,'triangle',delay);
-  beat=(beat+1)%64;nextTime=audio.currentTime+delay+(playing?.225:.305);
+
 }

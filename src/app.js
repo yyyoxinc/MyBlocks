@@ -2,10 +2,12 @@ const modal=$('modal');
 const storagePrefix='my-blocks.v1.';
 let memory={},offlineStorage=false;
 function load(key){
-  try{return localStorage.getItem(storagePrefix+key)}catch{offlineStorage=true;return memory[key]}
+  if(offlineStorage)return memory[key];
+  try{return memory[key]=localStorage.getItem(storagePrefix+key)}catch{offlineStorage=true;return memory[key]}
 }
 function write(key,value){
   memory[key]=value;
+  if(offlineStorage)return;
   try{if(value===null)localStorage.removeItem(storagePrefix+key);else localStorage.setItem(storagePrefix+key,value)}
   catch{if(!offlineStorage)toast('浏览器限制存储，本次仅在页面内保存');offlineStorage=true}
 }
@@ -14,6 +16,7 @@ function readObject(key){
 }
 const settings={music:true,fx:true,muted:false,ghost:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,...readObject('settings')};
 const stats={score:0,lines:0,level:1,games:0,...readObject('stats')};
+for(const k of Object.keys(stats))if(!Number.isSafeInteger(stats[k])||stats[k]<0)stats[k]=0;
 let save=load('save'), game=null, view='home', page='',back='',previousScreen='',newRecord=false;
 let last=performance.now(),lastScene=-Infinity,dirty=true,toastTimer,bonusTimer;
 let repeat=null,gesture=null;
@@ -42,11 +45,13 @@ function update(){
 }
 function message(text){
   const b=$('bonus');b.textContent=text;
+  b.getAnimations().forEach(a=>a.cancel());
   if(settings.motion)b.animate([{transform:'translateY(15px)'},{transform:'translateY(-7px)'},{opacity:0}],{duration:930});
   clearTimeout(bonusTimer);bonusTimer=setTimeout(()=>b.textContent='',910);
 }
 function event(name,data){
   const fx=settings.motion;
+  if(name==='place')gesture=null;
   if(name==='trail'&&fx)trail={...data,p:{...data.p},time:140};
   if(name==='place'&&fx)for(const [x,y] of data.cells)burst((data.x+x)*16+8,(data.y+y+1)*16,tints[data.id],3);
   if(name==='flash'&&fx)for(const row of data)for(let i=0;i<W;i++)burst(i*16+8,row*16+8,['#fff8ce','#ffd050','#ff9490'],7);
@@ -96,11 +101,12 @@ function start(fresh){
     try{game=new LakeGame(event,save)}catch{game=new LakeGame(event);toast('旧存档无法读取，已开启新的一局')}
   }else game=new LakeGame(event);
   view='game';sparks=[];trail=null;last=performance.now();
+  lastScene=-Infinity;
   $('bonus').textContent='';document.activeElement?.blur();
   syncUI();update();remember();beat=0;sound('start');
 }
 function home(){
-  remember();closeSheet();game=null;view='home';syncUI();beat=0;
+  remember();closeSheet();game=null;view='home';syncUI();beat=0;lastScene=-Infinity;
 }
 function btn(action,text,gold=false){return '<button data-do="'+action+'" class="'+(gold?'gold':'')+'">'+text+'</button>'}
 function title(text,icon){return '<h2 id="heading">'+(icon?'<i>'+svg(icon)+'</i>':'')+text+'</h2>'}
@@ -127,7 +133,7 @@ function sheet(id){
       html=title('游戏设置','gear');
       for(const [name,label] of Object.entries({music:'背景音乐',fx:'游戏音效',ghost:'落点提示',motion:'动态效果'}))
         html+=btn(name,label+'<span>'+(settings[name]?'开启':'关闭')+'</span>').replace('class=""','class="row" aria-pressed="'+settings[name]+'"');
-      if(settings.muted)html+='<p>已静音，按 M 或点右上角喇叭恢复声音。</p>';
+      if(settings.muted)html+=btn('unmute','解除静音');
       html+=btn('back','返回',true);break;
     case 'records':
       html=title('最高纪录','cup')+summary(stats)+'<div>已完成 '+stats.games+' 局</div><p>分别记录最高得分、最多消行和最高等级。仅保存在此浏览器。</p>'+btn('back','返回',true);break;
@@ -165,10 +171,16 @@ function doAction(action){
     case 'full':
       (document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen())
         .catch(()=>toast('当前浏览器不支持全屏'));break;
+    case 'unmute': {
+      doAction('mute');
+      const parent=back;sheet('settings');back=parent;
+      break;
+    }
     case 'mute':
       settings.muted=!settings.muted;syncUI();sound('open');
       write('settings',JSON.stringify(settings));break;
     case 'music':case 'fx':case 'ghost':case 'motion':
+      if(action==='motion'){sparks=[];trail=null}
       settings[action]=!settings[action];
       if(['fx','music'].includes(action)&&settings[action])settings.muted=false;
       write('settings',JSON.stringify(settings));dirty=true;lastScene=-Infinity;
@@ -229,7 +241,7 @@ document.addEventListener('pointerup',release);document.addEventListener('pointe
 $('board').addEventListener('pointerdown',e=>{
   if(!playing()||game.busy||gesture||e.button!==0)return;
   $('board').setPointerCapture(e.pointerId);
-  gesture={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),dx:0,dy:0,piece:game.p.cells,active:game.next};
+  gesture={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),dx:0,dy:0};
 });
 $('board').addEventListener('pointermove',e=>{
   if(!gesture||e.pointerId!==gesture.id||!playing())return;
@@ -279,6 +291,6 @@ function loop(now){
   requestAnimationFrame(loop);
 }
 decorate();syncUI();friends(300);
-document.fonts.load('12px Pixel','我的方块').then(logo);
+logo();
 if(offlineStorage)toast('存储不可用，离开页面后进度可能丢失');
 requestAnimationFrame(loop);

@@ -129,6 +129,16 @@ function scenery(t){
   c.clearRect(0,0,w,320);
   const x0=narrow?Math.round((w-scale)*(aspect<=1?.10:.27)):0;
   c.save();c.translate(x0,0);c.scale(scale/568,1);
+  // Amber glints on the windows and subtle wind streaks above the water.
+  const glow=.1+.07*Math.sin(t/607)+.035*Math.sin(t/131);
+  c.globalAlpha=glow;
+  rect(c,36,253,11,10,'#ffed96');rect(c,72,252,12,11,'#fff99e');
+  for(let i=0;i<3;i++){
+    c.globalAlpha=.23;
+    const x=Math.floor((t/640+i*193)%700)-90,y=44+35*i;
+    rect(c,x,y,18,1,'#ffd29b');rect(c,x+10,y-1,23,1,'#ffd29b');
+    rect(c,x+37,y-1,5,1,'#ffd29b');
+  }
   for(let i=0;i<30;i++){
     const n=i*739;
     const v=Math.sin(t*.0015+i*97);

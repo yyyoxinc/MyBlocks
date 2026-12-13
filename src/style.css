@@ -114,16 +114,9 @@ dialog .result{font-size:1.8em;color:#ffdb63;margin:.2em 0}
   .brand{position:absolute;left:4vw;top:0;width:min(38vw,20dvh)}
   .brand .subtitle,.keys,#star kbd{display:none}
   #well{grid-row:2;grid-column:1;align-self:center;--px:2px}
-  #board{width:min(64vw,43.5dvh)}
-  #game .score,.details .frame,.next,#star{grid-area:2/2;width:min(26vw,17dvh);flex-direction:column;justify-content:center;align-items:center;font-size:min(4.4vw,2.8dvh);padding:1em .2em;gap:.2em;display:flex;--px:2px}
-  #game .score{transform:translateY(calc(-1 * min(37vw,25dvh)));margin:0}
-  #game .score b{font-size:1.07em}
-  .details .frame:nth-child(1){transform:translateY(calc(-1 * min(14vw,9.5dvh)))}
-  .details .frame:nth-child(2){transform:translateY(min(9vw,6dvh))}
-  .next{transform:translateY(min(35vw,23dvh))}
-  #preview{width:85%}
-  #star{transform:translateY(min(60vw,39dvh));padding:.6em .1em .75em;flex-direction:row;gap:.25em}
-  em{width:2.4vw;height:1.7vw}
+
+  #game .score,.details .frame,.next,#star{grid-area:2/2;flex-direction:column;justify-content:center;align-items:center;display:flex;--px:2px}
+  #star{flex-direction:row}
   #pad{grid-area:3/1/4/3;display:flex;align-items:center;width:100%;gap:1vw;justify-content:center}
   #pad button{min-height:0;flex:1;height:min(16vw,9dvh);font-size:min(6vw,3.5dvh);padding:0 0 .12em;touch-action:none}
   #bonus{font-size:5vw}
@@ -153,13 +146,15 @@ dialog .result{font-size:1.8em;color:#ffdb63;margin:.2em 0}
   #game em{width:calc(2.6 * var(--s));height:calc(2.2 * var(--s))}
   #game #pad{gap:2vw}
   #game #pad button{height:min(14.5vw,8.4dvh)}
-  .brand{width:min(35vw,20dvh)}
+  #game .score b{font-size:1.08em}
+  #game .brand{width:min(34vw,20dvh)}
+
 }
 .subtitle{margin-top:1%}
 button,.score span,.details span,.next span,.keys,.score b,.details b,h2{ -webkit-text-stroke:.032em currentColor }
 @media(max-aspect-ratio:1/1){
-  #game #pad{align-self:start}
-  #game #well{margin-top:min(2vw,1dvh)}
+  #game #pad{align-self:center}
+
 }
 @media(min-aspect-ratio:1/1) and (max-aspect-ratio:6/5) and (orientation:landscape){
   #game{gap:1vw}

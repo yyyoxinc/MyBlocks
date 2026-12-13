@@ -193,3 +193,29 @@ button,.score span,.details span,.next span,.keys,.score b,.details b,h2{ -webki
   #speeds{margin-bottom:.2em}
 }
 .boards .hasSave span:before{content:"";display:block;position:absolute;top:.68em;right:.66em;width:.36em;height:.36em;background:#88ffcd;box-shadow:0 0 0 2px #18132e}
+
+/* V1.2 touch and speed settings */
+#rate.death{color:#ff737c;text-shadow:0 var(--px) #7b1934}
+#speeds button[data-gear="5"]{color:#ff9096}
+#speeds button[data-gear="5"].gold{color:#fff8ce;text-shadow:0 var(--px) #891131}
+#speeds button[data-gear="5"].gold:before{background:#ffac7d}
+#speeds button[data-gear="5"].gold:after{background:linear-gradient(#ff8175 0 var(--px),#ec4a57 var(--px),#c22e4c 70%,#a91b43 70%)}
+#sensitivity{display:grid;grid-template-columns:repeat(3,1fr);gap:.4em;margin-bottom:.7em}
+#sensitivity button{margin:0;min-height:2.1em}
+.noHaptics{color:#d6b8d4;font-size:.77em;margin:.7em auto}
+#sheet:has(#sensitivity) .speedLabel{margin-top:.5em}
+#sheet:has(#sensitivity) .row{min-height:2.12em}
+@media(max-height:630px){
+  #sheet:has(#sensitivity){padding:1.1em 1.2em}
+  #sheet:has(#sensitivity) h2{margin-bottom:.22em}
+  #sheet:has(#sensitivity) button{margin-top:.22em}
+  #sheet:has(#sensitivity) .speedLabel{margin-bottom:0}
+  #sheet:has(#sensitivity) #speeds{margin-bottom:0}
+}
+@media(max-height:500px) and (orientation:landscape){
+  dialog:has(#sensitivity){width:min(94vw,35em)}
+  #sheet:has(#sensitivity){display:grid;grid-template-columns:1fr 1fr;column-gap:1em;align-items:center}
+  #sheet:has(#sensitivity) h2,#sheet:has(#sensitivity) [data-do=back]{grid-column:1/-1}
+  #sheet:has(#sensitivity) .speedLabel{grid-row:2}
+  #sheet:has(#sensitivity) #sensitivity{margin-bottom:0}
+}

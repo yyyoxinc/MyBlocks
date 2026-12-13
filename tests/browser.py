@@ -211,10 +211,58 @@ def migration():
     t.close()
     print('V1.0 mini save and score migration OK',flush=True)
 
+def gestures():
+    t=page(390,844,True)
+    t.evaluate('''()=>{
+        window.pulses=[];
+        navigator.vibrate=v=>{pulses.push(v);return true}
+    }''')
+    t.tap('[data-do=settings]')
+    assert t.get_attribute('[data-sense="1"]','aria-pressed')=='true'
+    for i in [0,2,1]:
+        t.tap(f'[data-sense="{i}"]')
+        assert t.evaluate('settings.sensitivity')==i
+    t.tap('[data-gear="5"]')
+    assert t.inner_text('#rate')=='死亡 5x'
+    t.tap('[data-gear="2"]')
+    t.tap('[data-do=back]');t.tap('#start');t.tap('[data-size="2"]');t.tap('#go')
+    r=t.locator('#board').bounding_box()
+    x,y=r['x']+r['width']/2,r['y']+r['height']/4
+    step=r['width']/12
+    def reset():
+        t.evaluate('''()=>{
+            game.board.forEach(r=>r.fill(0));game.fall=0;
+            game.p={id:5,cells:FORMS[5],x:5,y:1};update();
+        }''')
+        t.mouse.move(x,y);t.mouse.down()
+    for side in [-1,1]:
+        reset()
+        t.mouse.move(x+side*42,y+112,steps=4)
+        assert t.evaluate('gesture.ready && game.p.x===5')
+        t.mouse.up()
+        assert t.evaluate('game.board[21][5]===6 && gesture===null')
+        reset()
+        t.mouse.move(x+side*step*2,y+1,steps=3)
+        t.mouse.move(x+side*(step*2+24),y+110,steps=3);t.mouse.up()
+        assert t.evaluate('game.board[21].indexOf(6)')==5+side*2
+    assert t.evaluate('pulses')==[12]*4
+    reset()
+    t.mouse.move(x+12,y+90,steps=2)
+    t.keyboard.press('p');t.mouse.up()
+    assert t.evaluate('!gesture && !game.board.flat().some(Boolean)')
+    t.tap('dialog [data-do=settings]');t.tap('[data-do=haptics]');t.tap('[data-sense="0"]')
+    t.tap('[data-do=back]');t.tap('[data-do=resume]')
+    t.tap('[data-act=drop]')
+    assert t.evaluate('pulses')==[12]*4
+    t.reload()
+    assert t.evaluate('!settings.haptics && settings.sensitivity===0')
+    t.close()
+    print('swipe positions, action cancellation, 5x label, preferences and haptic calls OK',flush=True)
+
 with server() as url,sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=shutil.which('chromium'))
     try:
-        for check in [layouts,desktop,touch,star,storage,fullscreen,presets,migration]:
+        for check in [layouts,desktop,touch,star,storage,fullscreen,presets,migration,gestures]:
             if len(sys.argv)==1 or check.__name__ in sys.argv:check()
     finally:
         b.close()

@@ -14,7 +14,13 @@ function write(key,value){
 function readObject(key){
   try{return JSON.parse(load(key))||{}}catch{return {}}
 }
-const settings={music:true,fx:true,muted:false,ghost:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,...readObject('settings')};
+const canVibrate=typeof navigator.vibrate==='function' && navigator.maxTouchPoints>0;
+const settings={sensitivity:1,haptics:true,music:true,fx:true,muted:false,ghost:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,...readObject('settings')};
+if(!Number.isInteger(settings.sensitivity)||!SENSITIVITY[settings.sensitivity])settings.sensitivity=1;
+function vibrate(pattern){
+  if(!canVibrate||!settings.haptics||document.hidden)return;
+  try{navigator.vibrate(pattern)}catch{/* Some embedded browsers block haptics. */}
+}
 // V1.0 occupied the unsuffixed keys. Keep that slot for the mini board.
 const slotKey=(name,i)=>i===0?name:name+'.'+i;
 const slots=BOARDS.map((_,i)=>{
@@ -59,8 +65,13 @@ function message(text){
 }
 function event(name,data){
   const fx=settings.motion;
-  if(name==='place')gesture=null;
-  if(name==='trail'&&fx)trail={...data,p:{...data.p},time:140};
+  if(name==='place'){
+    gesture=null;
+    vibrate(12);
+  }
+  if(name==='clear')vibrate(game.combo>1||data.count>1?[22,30,28]:28);
+  if(name==='end')vibrate(85);
+  if(name==='trail'&&fx)trail={...data,p:{...data.p},time:155};
   if(name==='place'&&fx)for(const [x,y] of data.cells)burst((data.x+x)*16+8,(data.y+y+1)*16,tints[data.id],3);
   if(name==='flash'&&fx)for(const row of data)for(let i=0;i<game.width;i++)burst(i*16+8,row*16+8,['#fff8ce','#ffd050','#ff9490'],7);
   if(name==='clear'){
@@ -97,7 +108,7 @@ function syncUI(){
   applyVolume();
 }
 function cancelInputs(){
-  repeat=null;gesture=null;
+  repeat=null;gesture=null;dirty=true;
   document.querySelectorAll('.pushed').forEach(b=>b.classList.remove('pushed'));
 }
 function closeSheet(){
@@ -178,7 +189,8 @@ function speedPicker(){
 }
 function showSpeed(){
   const gear=settings.gear;
-  $('rate').textContent=['悠闲','原速','轻快','快速','极速'][gear-1]+' · '+RATES[gear-1]+'×';
+  $('rate').textContent=gear===5?'死亡 5x':['悠闲','原速','轻快','快速'][gear-1]+' · '+RATES[gear-1]+'×';
+  $('rate').classList.toggle('death',gear===5);
   $('speeds').querySelectorAll('button').forEach(b=>{
     const active=+b.dataset.gear===gear;
     b.classList.toggle('gold',active);
@@ -191,6 +203,17 @@ function setSpeed(gear){
   showSpeed();
   $('speeds').children[gear-1].focus();
   sound('open');
+}
+function sensitivityPicker(){
+  return '<div class="speedLabel">触控灵敏度</div><div id="sensitivity" role="group" aria-label="触控灵敏度">'+
+    SENSITIVITY.map(({name},i)=>'<button data-sense="'+i+'">'+name+'</button>').join('')+'</div>';
+}
+function showSensitivity(){
+  $('sensitivity').querySelectorAll('button').forEach(b=>{
+    const selected=+b.dataset.sense===settings.sensitivity;
+    b.classList.toggle('gold',selected);
+    b.setAttribute('aria-pressed',String(selected));
+  });
 }
 function sheet(id){
   const old=page;
@@ -212,9 +235,11 @@ function sheet(id){
       html=title(newRecord?'新纪录！':'本局结束',newRecord?'cup':'star')+summary(game)+
         btn('yes','再来一局',true)+btn('home','返回主菜单');break;
     case 'settings':
-      html=title('游戏设置','gear')+speedPicker();
+      html=title('游戏设置','gear')+speedPicker()+sensitivityPicker();
       for(const [name,label] of Object.entries({music:'背景音乐',fx:'游戏音效',ghost:'落点提示',motion:'动态效果'}))
         html+=btn(name,label+'<span>'+(settings[name]?'开启':'关闭')+'</span>').replace('class=""','class="row" aria-pressed="'+settings[name]+'"');
+      html+=canVibrate?'<button class="row" data-do="haptics" aria-pressed="'+settings.haptics+'">震动反馈<span>'+(settings.haptics?'开启':'关闭')+'</span></button>':
+        '<div class="noHaptics">当前设备不支持震动</div>';
       if(settings.muted)html+=btn('unmute','解除静音');
       html+=btn('back','返回',true);break;
     case 'records':
@@ -224,12 +249,13 @@ function sheet(id){
       html=title('玩法说明','help')+
         '<p>把一行填满即可消除，不限颜色。每消 10 行加速一级，最高 10 级。顶端放不下新方块时结束。</p>'+
         '<p>★ 消满 4 行后，点星星或按 X，把当前方块缩成一格。只能存一颗。</p>'+
-        '<p>点棋盘旋转，左右滑移动，慢慢下拖加速，快速下滑直落。</p>'+
+        '<p>轻点旋转，横滑移动，慢拖加速，快滑向下直落。可以先横移再向下甩，转向后锁定列。若容易误移，在设置里调低触控灵敏度。</p>'+
         '<p>← → 移动　↑ / Z 正反转<br>↓ 加速　空格 直落　P 暂停<br>R 重开　M 静音　F 全屏</p>'+btn('back','知道了',true);break;
   }
   $('sheet').innerHTML=html;
   if(id==='records'||id==='setup')showSize(choice);
   if($('speeds'))showSpeed();
+  if($('sensitivity'))showSensitivity();
   if(!modal.open)modal.showModal();
   $('sheet').scrollTop=0;
   const focus={setup:'#go',confirm:'[data-do=cancel]',pause:'[data-do=resume]',records:'[data-size][aria-pressed=true]',settings:'[data-gear][aria-pressed=true]'};
@@ -270,9 +296,10 @@ function doAction(action){
     case 'mute':
       settings.muted=!settings.muted;syncUI();sound('open');
       write('settings',JSON.stringify(settings));break;
-    case 'music':case 'fx':case 'ghost':case 'motion':
+    case 'music':case 'fx':case 'ghost':case 'motion':case 'haptics':
       if(action==='motion'){sparks=[];trail=null}
       settings[action]=!settings[action];
+      if(action==='haptics'&&settings.haptics)vibrate(18);
       if(['fx','music'].includes(action)&&settings[action])settings.muted=false;
       write('settings',JSON.stringify(settings));dirty=true;lastScene=-Infinity;
       const returnTo=back;sheet('settings');back=returnTo;
@@ -283,6 +310,11 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button');
   if(!b)return;
   if(b.hasAttribute('data-size')){showSize(+b.dataset.size);b.focus();sound('open')}
+  else if(b.hasAttribute('data-sense')){
+    settings.sensitivity=+b.dataset.sense;
+    write('settings',JSON.stringify(settings));
+    showSensitivity();b.focus();sound('open');
+  }
   else if(b.dataset.gear)setSpeed(+b.dataset.gear);
   else if(b.dataset.do)doAction(b.dataset.do);
   else if(b.dataset.act==='star'||(b.dataset.act&&e.detail===0))action(b.dataset.act);
@@ -311,7 +343,7 @@ document.addEventListener('keydown',e=>{
       if(page==='pause')modal.querySelector('[data-do=resume]').focus();
       return;
     }
-    if((k==='ArrowLeft'||k==='ArrowRight')&&e.target.matches('[data-size],[data-gear]')){
+    if((k==='ArrowLeft'||k==='ArrowRight')&&e.target.matches('[data-size],[data-gear],[data-sense]')){
       e.preventDefault();
       const group=[...e.target.parentElement.children];
       group[(group.indexOf(e.target)+(k==='ArrowLeft'?-1:1)+group.length)%group.length].click();
@@ -346,28 +378,26 @@ document.addEventListener('pointerup',release);document.addEventListener('pointe
 $('board').addEventListener('pointerdown',e=>{
   if(!playing()||game.busy||gesture||e.button!==0)return;
   $('board').setPointerCapture(e.pointerId);
-  gesture={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),dx:0,dy:0};
+  const cell=$('board').getBoundingClientRect().width/game.width;
+  gesture=new BoardSwipe(e.clientX,e.clientY,e.timeStamp,cell,settings.sensitivity);
+  gesture.id=e.pointerId;
 });
-$('board').addEventListener('pointermove',e=>{
-  if(!gesture||e.pointerId!==gesture.id||!playing())return;
-  const step=$('board').clientWidth/game.width;
-  const dx=Math.round((e.clientX-gesture.x)/step);
-  while(gesture&&dx!==gesture.dx){
-    const dir=Math.sign(dx-gesture.dx);gesture.dx+=dir;action(dir>0?'right':'left');
-  }
-  if(performance.now()-gesture.t>150){
-    const dy=Math.floor((e.clientY-gesture.y)/step);
-    while(gesture&&dy>gesture.dy){gesture.dy++;action('soft')}
-  }
-});
-$('board').addEventListener('pointerup',e=>{
-  if(!gesture||gesture.id!==e.pointerId)return;
-  const {x,y,t,dx,dy}=gesture;gesture=null;
-  const travel=e.clientY-y,span=e.clientX-x,ms=performance.now()-t;
-  if(travel>Math.max(34,$('board').clientWidth*.14)&&travel>Math.abs(span)&&ms<310&&travel/ms>.36)action('drop');
-  else if(Math.abs(span)<14&&Math.abs(travel)<14&&!dx&&!dy&&ms<420)action('cw');
-});
-$('board').addEventListener('pointercancel',()=>gesture=null);
+function trackSwipe(e){
+  if(!gesture||gesture.id!==e.pointerId||!playing())return;
+  const finish=e.type==='pointerup';
+  const ready=gesture.ready;
+  const moves=gesture.sample(e.clientX,e.clientY,e.timeStamp,finish);
+  if(ready!==gesture.ready||finish)dirty=true;
+  if(finish)gesture=null;
+  for(const kind of moves)action(kind);
+}
+function cancelSwipe(e){
+  if(gesture?.id===e.pointerId){gesture=null;dirty=true}
+}
+$('board').addEventListener('pointermove',trackSwipe);
+$('board').addEventListener('pointerup',trackSwipe);
+$('board').addEventListener('pointercancel',cancelSwipe);
+$('board').addEventListener('lostpointercapture',cancelSwipe);
 function leave(){
   cancelInputs();
   if(playing())sheet('pause');

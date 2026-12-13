@@ -188,10 +188,11 @@ function paintBoard(g,dt,effects){
   if(!g.busy){
     const p=g.p,land=g.landing();
     if(settings.ghost && land!==p.y){
+      const lit=gesture?.ready;
       for(const [a,b] of p.cells){
         const x=(a+p.x)*16,y=(b+land)*16;
-        rect(c,x+1,y+1,14,14,'#ffeac831');
-        c.strokeStyle='#ffebb6af';c.lineWidth=Math.max(.7,grid);c.setLineDash([2,2]);
+        rect(c,x+1,y+1,14,14,lit?'#ffdb688a':'#ffeac831');
+        c.strokeStyle=lit?'#fff7ac':'#ffebb6af';c.lineWidth=Math.max(lit?1.25:.7,grid);c.setLineDash(lit?[]:[2,2]);
         c.strokeRect(x+1,y+1,14,14);c.setLineDash([]);
       }
     }
@@ -206,7 +207,10 @@ function paintBoard(g,dt,effects){
     const {p,y}=trail;
     for(const [a,b] of p.cells){
       const from=(p.y+b)*16,to=(y+b)*16;
-      rect(c,(p.x+a)*16+3,from,10,to-from,tints[p.id][3]);
+      const x=(p.x+a)*16;
+      rect(c,x+3,from,10,to-from,tints[p.id][3]);
+      rect(c,x+2,from,1,to-from,'#fffcab');
+      rect(c,x+1,to+1,14,14,'#fffedc');
     }
     c.globalAlpha=1;trail.time-=dt;if(trail.time<=0)trail=null;
   }

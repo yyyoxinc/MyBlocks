@@ -4,7 +4,7 @@ const BOARDS=[
   {name:'标准',width:10,height:18},
   {name:'进阶',width:12,height:22}
 ];
-const RATES=[.75,1,1.25,1.5,2];
+const RATES=[.75,1,1.25,2.5,5];
 const SPEED=[1000,900,800,700,600,500,400,300,200,150];
 const FORMS=[
   [[0,0],[1,0],[1,1]],                // peach elbow

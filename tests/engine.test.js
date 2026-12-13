@@ -84,7 +84,7 @@ test('V1.0 存档自动识别为迷你棋盘',()=>{
   assert.equal(g.size,0);assert.deepEqual(g.board,s.board);
 });
 test('五档 × 十级下落间隔，锁定和消行动画不随倍率变化',()=>{
-  assert.deepEqual(RATES,[.75,1,1.25,1.5,2]);
+  assert.deepEqual(RATES,[.75,1,1.25,2.5,5]);
   const original=[1000,900,800,700,600,500,400,300,200,150];
   RATES.forEach((rate,i)=>{
     for(const [level,base] of original.entries()){
@@ -100,6 +100,6 @@ test('五档 × 十级下落间隔，锁定和消行动画不随倍率变化',()
 test('切档或读档保留下落进度，五档低帧率下不漏格',()=>{
   const g=new LakeGame();g.tick(500);
   const b=new LakeGame(()=>{},g.snapshot());
-  b.tick(249,5);assert.equal(b.p.y,0);b.tick(1,5);assert.equal(b.p.y,1);
-  b.lines=90;b.tick(74,5);b.tick(80,5);assert.equal(b.p.y,3);
+  b.tick(99,5);assert.equal(b.p.y,0);b.tick(1,5);assert.equal(b.p.y,1);
+  b.lines=90;b.tick(74,5);b.tick(80,5);assert.equal(b.p.y,6);
 });

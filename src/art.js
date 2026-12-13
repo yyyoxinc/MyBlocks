@@ -1,5 +1,6 @@
 const $=id=>document.getElementById(id);
 const icons={
+  swap:'M1 4h9V1h2v2h2v1h2v2h-2v1h-2v2h-2V6H1zM15 10H6V7H4v2H2v1H0v2h2v1h2v2h2v-3h9z',
   play:'M4 1h2v1h2v1h2v1h2v1h2v2h2v2h-2v2h-2v1h-2v1H8v1H6v1H4z',
   cup:'M3 1h10v2h3v5h-2v1h-2v1H9v2h3v1h1v2H3v-2h1v-1h3v-2H4V9H2V8H0V3h3zM2 5v2h2V5zm10 0v2h2V5zM5 3v3h1V4h2V3z',
   gear:'M6 0h4v2h2V1h2v1h1v2h-1v2h2v4h-2v2h1v2h-1v1h-2v-1h-2v2H6v-2H4v1H2v-1H1v-2h1v-2H0V6h2V4H1V2h1V1h2v1h2zM6 5v1H5v4h1v1h4v-1h1V6h-1V5z',

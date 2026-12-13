@@ -32,6 +32,15 @@ def overlap(t):
         if(r.x<-.1||r.y<-.1||r.right>innerWidth+.1||r.bottom>innerHeight+.1)issues.push('offscreen '+name);
         for(const [other,b] of list.slice(0,i))if(Math.min(b.right,r.right)-Math.max(b.x,r.x)>1&&Math.min(b.bottom,r.bottom)-Math.max(b.y,r.y)>1)issues.push(name+' x '+other);
       });
+      const r=document.querySelector('#well').getBoundingClientRect();
+      if(r.width){
+        const right=settings.rightBoard;
+        if((r.x+r.width/2>innerWidth/2)!==right)issues.push('wrong board side');
+        for(const el of document.querySelectorAll('.score,.next,#star')){
+          const box=el.getBoundingClientRect();
+          if(right?box.right>r.left:box.left<r.right)issues.push('wrong HUD side');
+        }
+      }
       return issues;
     }""")
 
@@ -45,12 +54,53 @@ def layouts():
                     t.keyboard.press('p');t.click('dialog [data-do=home]');t.click('#fresh')
                 else:t.click('#start')
                 t.click(f'[data-size="{play}"]');t.click('#go')
-            for w,h in sets:
-                t.set_viewport_size(dict(width=w,height=h))
-                issues=overlap(t)
-                if issues:errors.append(('layout',touch,play,w,h,issues))
+            for right in ([False] if play=='menu' else [False,True]):
+                if t.evaluate('settings.rightBoard')!=right:t.keyboard.press('l')
+                for w,h in sets:
+                    t.set_viewport_size(dict(width=w,height=h))
+                    issues=overlap(t)
+                    if issues:errors.append(('layout',touch,play,right,w,h,issues))
         t.close()
     print('layout matrix completed',flush=True)
+
+def switch_layout():
+    for w,h,touch in [(320,568,True),(390,844,True),(568,320,True),(900,800,True),(1280,720,False)]:
+        t=page(w,h,touch)
+        click=t.tap if touch else t.click
+        assert t.get_attribute('#layout','aria-label')=='棋盘移到右侧'
+        click('#layout')
+        assert t.inner_text('#toast')=='棋盘在右侧'
+        t.reload()
+        assert t.get_attribute('#layout','aria-label')=='棋盘移到左侧'
+        click('#start');click('#go')
+        t.keyboard.press('Space')
+        initial=t.locator('#board').bounding_box()
+        state='JSON.stringify([game.board,game.score,game.p.id,game.p.x,game.next,settings.gear])'
+        saved=t.evaluate(state)
+        for method in ('button','keyboard','pause','button'):
+            before=t.evaluate('settings.rightBoard')
+            if method=='button':
+                click('#layout')
+            elif method=='keyboard':
+                t.keyboard.press('l')
+            else:
+                click('#pause')
+                assert t.inner_text('dialog [data-do=layout]')=='棋盘移到左侧'
+                assert t.evaluate("""()=>{
+                    const s=document.getElementById('sheet');
+                    return s.scrollHeight<=s.clientHeight+1 && s.scrollWidth<=s.clientWidth+1
+                }"""),(w,h)
+                click('dialog [data-do=layout]')
+            assert t.evaluate('playing()') and t.evaluate(state)==saved
+            moved=t.locator('#board').bounding_box()
+            assert moved['width']==initial['width'] and moved['height']==initial['height']
+            assert (moved['x']<initial['x'])==before
+            assert t.evaluate('settings.rightBoard')!=before
+            assert not overlap(t)
+        click('#pause');click('[data-do=home]');t.reload();click('#start')
+        assert t.evaluate('settings.rightBoard && playing()') and t.evaluate(state)==saved
+        t.close()
+    print('home, toolbar, shortcut, pause switch and save/restore OK',flush=True)
 
 def desktop():
     t=page(1366,768)
@@ -248,7 +298,8 @@ def large():
     t.tap('#start')
     assert t.locator('.boards b').all_text_contents()==['迷你','标准','超阶','你确定?']
     t.tap('[data-size="3"]');t.tap('#go')
-    for w,h in [(390,844),(568,320)]:
+    for w,h in [(390,844),(568,320)]*2:
+        if w==390:t.keyboard.press("l")
         t.set_viewport_size(dict(width=w,height=h))
         r=t.locator('#board').bounding_box()
         x,y=r['x']+r['width']/2,r['y']+.3*r['height']
@@ -356,7 +407,7 @@ def gestures():
 with server() as url,sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=shutil.which('chromium'))
     try:
-        for check in [layouts,desktop,touch,star,storage,fullscreen,presets,migration,upgrade,large,guides,gestures]:
+        for check in [layouts,switch_layout,desktop,touch,star,storage,fullscreen,presets,migration,upgrade,large,guides,gestures]:
             if len(sys.argv)==1 or check.__name__ in sys.argv:check()
     finally:
         b.close()

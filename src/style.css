@@ -31,6 +31,8 @@ i svg{width:100%;height:100%;fill:currentColor;shape-rendering:crispEdges}
 nav{position:absolute;right:max(2vw,env(safe-area-inset-right));top:max(2.8vh,env(safe-area-inset-top));display:flex;gap:calc(1.3 * var(--u))}
 nav button{font-size:max(19px,calc(3.2 * var(--u)));min-height:0;width:2.12em;height:2.16em;padding:0 0 var(--px)}
 nav i{color:#ffe7a2}
+#layout i{color:#ffda62}
+#toast{pointer-events:none}
 #home{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:calc(6.6 * var(--u));padding-bottom:calc(6 * var(--u))}
 .identity{width:calc(79 * var(--u));position:relative;display:flex;align-items:center;flex-direction:column}
 h1{width:100%;margin:0}
@@ -105,7 +107,7 @@ dialog .result{font-size:1.8em;color:#ffdb63;margin:.2em 0}
   .choices{width:min(81vw,49dvh);gap:1.25dvh}
   .choices .gold{font-size:min(7.5vw,4.6dvh)}
   .pair button,.small{font-size:min(4.85vw,2.9dvh)}
-  nav{gap:2vw;top:max(1.5dvh,env(safe-area-inset-top));right:4vw}
+  nav{gap:1.15vw;top:max(1.5dvh,env(safe-area-inset-top));right:4vw}
   nav button{font-size:clamp(18px,5.5vw,2.8dvh)}
   #lake{background-position:10% center}
   #home{padding-bottom:12dvh}
@@ -147,7 +149,7 @@ dialog .result{font-size:1.8em;color:#ffdb63;margin:.2em 0}
   #game #pad{gap:2vw}
   #game #pad button{height:min(14.5vw,8.4dvh)}
   #game .score b{font-size:1.08em}
-  #game .brand{width:min(34vw,20dvh)}
+  #game .brand{width:min(27vw,20dvh)}
 
 }
 .subtitle{margin-top:1%}
@@ -236,4 +238,41 @@ dialog:has(.boards){width:min(94vw,20em)}
   #sheet:has(#sensitivity) h2,#sheet:has(#sensitivity) [data-do=back]{grid-column:1/-1}
   #sheet:has(#sensitivity) .speedLabel{grid-row:2}
   #sheet:has(#sensitivity) #sensitivity{margin-bottom:0}
+}
+
+/* Swap columns without mirroring the pieces, labels or touch controls. */
+@media(orientation:portrait){
+  #game.rightBoard #well{grid-column:2}
+  #game.rightBoard :is(.score,.details .frame,.next,#star){grid-column:1}
+}
+@media(orientation:landscape){
+  #game{
+    --panel:calc(44 * var(--u));--controls:calc(32 * var(--u));
+    grid-template-columns:auto var(--controls) var(--panel);
+    gap:calc(3.5 * var(--u));justify-content:center;
+  }
+  #game.rightBoard{grid-template-columns:var(--panel) var(--controls) auto}
+  #well{grid-area:1/1}
+  .stats{grid-area:1/3;transform:none;width:100%}
+  aside{grid-area:1/2;width:100%;transform:none}
+  .rightBoard #well{grid-column:3}
+  .rightBoard .stats{grid-column:1}
+  #game.rightBoard:not([hidden])+nav{right:auto;left:max(2vw,env(safe-area-inset-left))}
+}
+@media(orientation:landscape) and (max-aspect-ratio:13/10){
+  #game{--panel:calc(38 * var(--u));gap:calc(3 * var(--u))}
+}
+@media(orientation:landscape) and (pointer:coarse){
+  aside{transform:translateY(calc(-15 * var(--u)))}
+  #pad{
+    grid-area:1/2;position:static;transform:translateY(calc(18 * var(--u)));
+    gap:var(--u);width:100%;grid-template-columns:repeat(3,1fr);
+  }
+  #pad button{width:100%;font-size:calc(4.75 * var(--u));min-height:calc(11.5 * var(--u))}
+}
+@media(orientation:landscape) and (max-height:540px){
+  #modal:has([data-do=resume]){width:min(94vw,32em)}
+  #sheet:has([data-do=resume]){display:grid;grid-template-columns:1fr 1fr;gap:.4em .6em}
+  #sheet:has([data-do=resume]) :is(h2,.speedLabel,#speeds){grid-column:1/-1;margin:0}
+  #sheet:has([data-do=resume]) button{margin:0}
 }

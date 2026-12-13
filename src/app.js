@@ -16,6 +16,7 @@ function readObject(key){
 }
 const canVibrate=typeof navigator.vibrate==='function' && navigator.maxTouchPoints>0;
 const settings={sensitivity:1,haptics:true,music:true,fx:true,muted:false,ghost:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,...readObject('settings')};
+settings.rightBoard=settings.rightBoard===true;
 if(!Number.isInteger(settings.sensitivity)||!SENSITIVITY[settings.sensitivity])settings.sensitivity=1;
 function vibrate(pattern){
   if(!canVibrate||!settings.haptics||document.hidden)return;
@@ -107,7 +108,11 @@ function event(name,data){
   }
   update();
 }
+const layoutLabel=()=>settings.rightBoard?'棋盘移到左侧':'棋盘移到右侧';
 function syncUI(){
+  $('game').classList.toggle('rightBoard',settings.rightBoard);
+  $('layout').title=layoutLabel()+' (L)';
+  $('layout').setAttribute('aria-label',layoutLabel());
   $('mute').firstElementChild.innerHTML=svg(settings.muted?'silent':'sound');
   $('mute').setAttribute('aria-pressed',String(settings.muted));
   $('full').hidden=!document.fullscreenEnabled;
@@ -245,7 +250,8 @@ function sheet(id){
       html=title('选择棋盘')+sizePicker()+speedPicker()+
         '<div id="launch"></div>'+btn('back','返回');break;
     case 'pause':
-      html=title('已暂停','pause')+speedPicker()+btn('resume','继续游戏',true)+btn('new','重新开始')+
+      html=title('已暂停','pause')+speedPicker()+btn('resume','继续游戏',true)+
+        btn('layout',layoutLabel())+btn('new','重新开始')+
         btn('settings','游戏设置')+btn('help','玩法说明')+btn('home','保存并退出');break;
     case 'confirm':
       html=title('重新开始？')+'<p>仅覆盖「'+BOARDS[choice].name+'」棋盘的本局进度。最高纪录和其他棋盘的进度会保留。</p>'+btn('yes','开始新的一局',true)+btn('cancel','取消');break;
@@ -269,7 +275,7 @@ function sheet(id){
         '<p>棋盘越宽，下落越快。各档倍速以当前棋盘的二档（1x）为准。</p>'+
         '<p>★ 消满 4 行后，点星星或按 X，把当前方块缩成一格。只能存一颗。</p>'+
         '<p>轻点旋转，横滑移动，慢拖加速，快滑向下直落。可以先横移再向下甩，转向后锁定列。若容易误移，在设置里调低触控灵敏度。</p>'+
-        '<p>← → 移动　↑ / Z 正反转<br>↓ 加速　空格 直落　P 暂停<br>R 重开　M 静音　F 全屏</p>'+btn('back','知道了',true);break;
+        '<p>← → 移动　↑ / Z 正反转<br>↓ 加速　空格 直落　P 暂停<br>R 重开　M 静音　F 全屏<br>⇄ 或 L 左右切换棋盘</p>'+btn('back','知道了',true);break;
   }
   $('sheet').innerHTML=html;
   if(id==='records'||id==='setup')showSize(choice);
@@ -299,6 +305,13 @@ function doAction(action){
     case 'setup':case 'records':choice=settings.size;sheet(action);break;
     case 'go':start(false);break;
     case 'yes':start(true);break;
+    case 'layout':
+      cancelInputs();
+      settings.rightBoard=!settings.rightBoard;
+      syncUI();saveSettings();
+      if(page==='pause')closeSheet();
+      if(view==='home')toast(settings.rightBoard?'棋盘在右侧':'棋盘在左侧');
+      break;
     case 'resume':closeSheet();break;
     case 'new':sheet('confirm');break;
     case 'cancel':case 'back':backOut();break;
@@ -355,6 +368,7 @@ document.addEventListener('keydown',e=>{
   if(e.repeat)return;
   unlock();
   const k=e.code;
+  if(k==='KeyL'&&(!modal.open||page==='pause')){e.preventDefault();doAction('layout');return}
   if(modal.open){
     if($('speeds') && /^[1-5]$/.test(e.key)){
       e.preventDefault();setSpeed(+e.key);

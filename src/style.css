@@ -159,3 +159,8 @@ button,.score span,.details span,.next span,.keys,.score b,.details b,h2{ -webki
 @media(min-aspect-ratio:1/1) and (max-aspect-ratio:6/5) and (orientation:landscape){
   #game{gap:1vw}
 }
+@media(orientation:landscape) and (pointer:coarse) and (max-aspect-ratio:13/10){
+  #pad{left:calc(50% + 25vw);gap:.85vw}
+  #pad button{width:7.2vw;min-height:8vw;font-size:3.1vw}
+  #pad .gold{width:auto}
+}

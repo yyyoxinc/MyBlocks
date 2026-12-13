@@ -83,25 +83,47 @@ test('V1.0 存档自动识别为迷你棋盘',()=>{
   const g=new LakeGame(()=>{},JSON.stringify(s));
   assert.equal(g.size,0);assert.deepEqual(g.board,s.board);
 });
-test('五档 × 十级下落间隔，锁定和消行动画不随倍率变化',()=>{
+// Expected first-level milliseconds per cell for 8, 12, 20 and 50 columns.
+const normalPeriods=[1200,800,480,192];
+test('四种棋盘 × 五档 × 十级下落间隔，锁定和消行动画不随倍率变化',()=>{
   assert.deepEqual(RATES,[.75,1,2.5,5,10]);
-  const original=[1000,900,800,700,600,500,400,300,200,150];
-  RATES.forEach((rate,i)=>{
-    for(const [level,base] of original.entries()){
-      const g=new LakeGame();g.lines=level*10;
-      g.tick(base/rate-0.1,i+1);assert.equal(g.p.y,0);
-      g.tick(.2,i+1);assert.equal(g.p.y,1);
-      g.board[g.height-1].fill(1);g.board[g.height-1][0]=0;at(g,5,0,g.height-1);
-      g.tick(499,i+1);assert(!g.busy);g.tick(1,i+1);assert(g.busy);
-      g.tick(249,i+1);assert(g.busy);g.tick(1,i+1);assert(!g.busy);
+  const levels=[1,.9,.8,.7,.6,.5,.4,.3,.2,.15];
+  for(const [size,normal] of normalPeriods.entries()){
+    for(const [i,rate] of RATES.entries()){
+      for(const [level,factor] of levels.entries()){
+        const g=new LakeGame(()=>{},null,size);g.lines=level*10;
+        g.tick(normal*factor/rate-.1,i+1);assert.equal(g.p.y,0);
+        g.tick(.2,i+1);assert.equal(g.p.y,1);
+        g.board[g.height-1].fill(1);g.board[g.height-1][0]=0;at(g,5,0,g.height-1);
+        g.tick(499,i+1);assert(!g.busy);g.tick(1,i+1);assert(g.busy);
+        g.tick(249,i+1);assert(g.busy);g.tick(1,i+1);assert(!g.busy);
+      }
     }
-  });
+  }
 });
-test('切档或读档保留下落进度，五档低帧率下不漏格',()=>{
-  const g=new LakeGame();g.tick(500);
-  const b=new LakeGame(()=>{},g.snapshot());
-  b.tick(49,5);assert.equal(b.p.y,0);b.tick(1,5);assert.equal(b.p.y,1);
-  b.lines=90;b.tick(74,5);b.tick(80,5);assert.equal(b.p.y,11);
+test('四盘切档和续局均保留半格进度，与旧版存档单位一致',()=>{
+  for(const [size,normal] of normalPeriods.entries()){
+    const g=new LakeGame(()=>{},null,size);
+    g.tick(normal/2);assert.equal(g.fall,500);
+    const b=new LakeGame(()=>{},g.snapshot());
+    b.tick(normal/20-.1,5);assert.equal(b.p.y,0);
+    b.tick(.2,5);assert.equal(b.p.y,1);
+  }
+});
+test('启示录一级，空棋盘单格从顶部落到底部的时间',()=>{
+  for(const [size,ms] of [1560,1680,1680,1708.8].entries()){
+    const g=new LakeGame(()=>{},null,size);
+    at(g,5,0,0);
+    let elapsed=0;
+    while(elapsed+16<ms-.1){g.tick(16,5);elapsed+=16}
+    g.tick(ms-.1-elapsed,5);assert.equal(g.p.y,g.height-2);
+    g.tick(.2,5);assert.equal(g.p.y,g.height-1);
+  }
+});
+test('50 列启示录十级，低帧率下仍按 2.88 毫秒一格累计下落',()=>{
+  const g=new LakeGame(()=>{},null,3);g.lines=90;
+  g.tick(80,5);assert.equal(g.p.y,27);
+  g.tick(80,5);assert.equal(g.p.y,55);
 });
 
 test('启示录十级卡帧仍逐格碰撞，移开障碍后不补落',()=>{
@@ -112,7 +134,8 @@ test('启示录十级卡帧仍逐格碰撞，移开障碍后不补落',()=>{
     const resumed=new LakeGame(()=>{},g.snapshot());
     assert(resumed.act('right'));resumed.tick(1,5);
     assert.equal(resumed.p.y,2);
-    resumed.tick(15,5);assert.equal(resumed.p.y,3);
+    resumed.tick(normalPeriods[size]*.15/10-1.1,5);assert.equal(resumed.p.y,2);
+    resumed.tick(.2,5);assert.equal(resumed.p.y,3);
   }
 });
 

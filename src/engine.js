@@ -1,7 +1,9 @@
+const STANDARD_WIDTH=12;
+const STANDARD_RATE=1.25; // Relative to the pre-V1.5 gravity curve.
 // Persistent slot IDs never change with the menu order. Slot 1 belongs to the retired 10×18.
 const BOARDS=[
   {slot:0,name:'迷你',width:8,height:14},
-  {slot:2,name:'标准',width:12,height:22},
+  {slot:2,name:'标准',width:STANDARD_WIDTH,height:22},
   {slot:3,name:'超阶',width:20,height:36},
   {slot:4,name:'你确定?',width:50,height:90}
 ];
@@ -178,7 +180,7 @@ class LakeGame{
     }
     if(this.down()){
       // Accumulate base-speed milliseconds so switching gear keeps the current fraction.
-      this.fall+=dt*(RATES[gear-1]??1);
+      this.fall+=dt*(RATES[gear-1]??1)*STANDARD_RATE*this.width/STANDARD_WIDTH;
       const period=SPEED[this.level-1];
       while(this.fall>=period && this.down()){
         this.fall-=period;

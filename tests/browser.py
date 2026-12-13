@@ -162,7 +162,7 @@ def presets():
     assert t.get_attribute('[data-gear="2"]','aria-pressed')=='true'
     for i in range(1,6):
         t.tap(f'[data-gear="{i}"]')
-        assert t.text_content('#rate')==['悠闲 · 0.75x','原速 · 1x','快速 · 2.5x','死亡 · 5x','启示录 · 10x'][i-1]
+        assert t.text_content('#rate')==['悠闲 · 0.75x','标准 · 1x','快速 · 2.5x','死亡 · 5x','启示录 · 10x'][i-1]
         assert t.get_attribute(f'[data-gear="{i}"]','aria-pressed')=='true'
     for i,(w,h) in enumerate([(8,14),(12,22),(20,36),(50,90)]):
         t.tap(f'[data-size="{i}"]')

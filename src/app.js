@@ -198,7 +198,7 @@ function showSize(i){
       (save?'继续游戏':'开始游戏')+'</button>'+(save?btn('new','重新开始'):'');
   }
 }
-const speedNames=['悠闲','原速','快速','死亡','启示录'];
+const speedNames=['悠闲','标准','快速','死亡','启示录'];
 function speedPicker(){
   return '<div class="speedLabel">下落速度 <span id="rate" aria-live="polite"></span></div>'+
     '<div id="speeds" role="group" aria-label="下落速度">'+RATES.map((v,i)=>
@@ -266,6 +266,7 @@ function sheet(id){
     case 'help':
       html=title('玩法说明','help')+
         '<p>把一行填满即可消除，不限颜色。每消 10 行加速一级，最高 10 级。顶端放不下新方块时结束。</p>'+
+        '<p>棋盘越宽，下落越快。各档倍速以当前棋盘的二档（1x）为准。</p>'+
         '<p>★ 消满 4 行后，点星星或按 X，把当前方块缩成一格。只能存一颗。</p>'+
         '<p>轻点旋转，横滑移动，慢拖加速，快滑向下直落。可以先横移再向下甩，转向后锁定列。若容易误移，在设置里调低触控灵敏度。</p>'+
         '<p>← → 移动　↑ / Z 正反转<br>↓ 加速　空格 直落　P 暂停<br>R 重开　M 静音　F 全屏</p>'+btn('back','知道了',true);break;

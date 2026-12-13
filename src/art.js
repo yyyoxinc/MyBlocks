@@ -25,36 +25,59 @@ function sparkle(c,x,y,s){
   rect(c,x-1,y-1,3,3,'#fffad0');
 }
 function logo(){
-  // Rasterize the 12px pixel font, then paint the bevel and extrusion at 5x.
-  const scan=document.createElement('canvas');scan.width=64;scan.height=20;
-  const f=scan.getContext('2d');f.font='12px Pixel';
-  for(let i=0;i<4;i++)f.fillText('我的方块'[i],i*14,13);
-  const alpha=f.getImageData(0,0,64,20).data;
+  // Four custom 20×20 logotype glyphs, built from thick stepped strokes.
   const c=document.querySelector('.title').getContext('2d'), px=[];
-  for(let y=0;y<20;y++)for(let x=0;x<64;x++)if(alpha[(y*64+x)*4+3]>128){
-    px.push([18+5*x+Math.floor((10-y)*.7),y*5-6]);
+  function line(n,...points){
+    let [x,y]=points[0];
+    for(let [u,v] of points){
+      const steps=Math.max(Math.abs(u-x),Math.abs(v-y),1);
+      for(let i=0;i<=steps;i++){
+        const a=Math.round(x+(u-x)*i/steps),b=Math.round(y+(v-y)*i/steps);
+        px.push([17+69*n+3*a+Math.floor((12-b)*.51),9+b*3]);
+      }
+      x=u;y=v;
+    }
   }
+  line(0,[1,2],[7,0]);line(0,[4,2],[4,17],[2,17]);
+  line(0,[0,6],[17,6]);line(0,[0,13],[7,11]);
+  line(0,[10,0],[10,6],[11,11],[13,15],[15,17],[17,17],[17,15]);
+  line(0,[16,9],[13,12],[8,17]);line(0,[14,0],[16,2]);
+  line(1,[4,0],[2,3]);line(1,[0,17],[0,3],[6,3],[6,17]);
+  line(1,[0,9],[6,9]);line(1,[0,16],[6,16]);
+  line(1,[11,0],[10,4],[8,7]);line(1,[11,3],[17,3],[17,15],[16,17],[13,17]);
+  line(1,[10,9],[12,12]);
+  line(2,[7,0],[9,2]);line(2,[0,4],[17,4]);
+  line(2,[6,4],[6,8],[5,12],[3,15],[1,17]);
+  line(2,[6,9],[15,9],[15,14],[14,17],[10,17]);
+  line(3,[3,1],[3,13]);line(3,[0,6],[6,6]);line(3,[0,15],[6,13]);
+  line(3,[8,3],[16,3],[16,10]);line(3,[7,10],[18,10]);
+  line(3,[11,0],[11,9],[10,13],[6,17]);line(3,[12,11],[14,14],[18,17]);
   function paint(pad,dy,color){
     for(const [x,y] of px)rect(c,x-pad,y-pad+dy,5+pad*2,5+pad*2,color);
   }
-  for(let i=9;i>=0;i--)paint(6,i,'#211029');
-  paint(2,10,'#742039');paint(2,7,'#bd3833');paint(2,4,'#ef6529');
-  paint(2,0,'#fff5b3');
+  for(let i=9;i>=0;i--)paint(5,i,'#211029');
+  paint(1,8,'#742039');paint(1,6,'#bd3833');paint(1,4,'#ef6529');
+  paint(1,0,'#fff5b3');
   const gold=c.createLinearGradient(0,8,0,63);
   ['#ffeb84','#ffda53','#ffcd3f','#ffaf2a','#ff9120'].forEach((v,i)=>gold.addColorStop(i/4,v));
-  paint(1,1,gold);
-  sparkle(c,32,16,3);sparkle(c,261,38,2);sparkle(c,123,45,2);
+  paint(.55,1.6,gold);
+  sparkle(c,31,29,2);sparkle(c,259,39,2);sparkle(c,158,24,2);
   sparkle(c,6,52,4);sparkle(c,293,20,4);
   document.querySelectorAll('.title')[1].getContext('2d').drawImage(c.canvas,0,0);
   const d=document.querySelector('.subtitle').getContext('2d');
-  d.font='12px Pixel';d.textAlign='center';
+  const letters={
+    M:[17,27,31,21,17,17,17],Y:[17,17,10,4,4,4,4],B:[30,17,17,30,17,17,30],
+    L:[16,16,16,16,16,16,31],O:[14,17,17,17,17,17,14],C:[15,16,16,16,16,16,15],
+    K:[17,18,20,24,20,18,17],S:[15,16,16,14,1,1,30]
+  };
   function subtitle(dx,dy,color){
-    d.fillStyle=color;
-    [...'MY BLOCKS'].forEach((a,i)=>d.fillText(a,72+(i-4)*10+dx,11+dy));
-    for(const x of [6,117])rect(d,x+dx,6+dy,22,2,color);
+    [...'MY BLOCKS'].forEach((a,i)=>letters[a]?.forEach((row,j)=>{
+      for(let k=0;k<5;k++)if(row&(16>>k))rect(d,33+dx+i*9+k,3+j+dy,1,1,color);
+    }));
+    for(const x of [5,119])rect(d,x+dx,6+dy,21,1,color);
   }
   for(let x=-1;x<=1;x++)for(let y=-1;y<=2;y++)subtitle(x,y,'#230d26');
-  subtitle(0,0,'#fff0a0');
+  subtitle(0,1,'#de682f');subtitle(0,0,'#ffdc72');
   document.querySelectorAll('.subtitle')[1].getContext('2d').drawImage(d.canvas,0,0);
 }
 const tints=[

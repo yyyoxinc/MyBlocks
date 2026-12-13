@@ -103,7 +103,7 @@ function home(){
   remember();closeSheet();game=null;view='home';syncUI();beat=0;
 }
 function btn(action,text,gold=false){return '<button data-do="'+action+'" class="'+(gold?'gold':'')+'">'+text+'</button>'}
-function title(text,icon){return '<h2>'+(icon?'<i>'+svg(icon)+'</i>':'')+text+'</h2>'}
+function title(text,icon){return '<h2 id="heading">'+(icon?'<i>'+svg(icon)+'</i>':'')+text+'</h2>'}
 function summary(s){
   return '<div class="result">'+padNumber(s.score,5)+'</div><div class="summary"><span>消行 '+s.lines+'</span><span>等级 '+s.level+'</span></div>';
 }

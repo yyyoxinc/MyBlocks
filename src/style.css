@@ -136,3 +136,31 @@ dialog .result{font-size:1.8em;color:#ffdb63;margin:.2em 0}
   #pad .gold{grid-column:span 2;width:auto}
 }
 @media(prefers-reduced-motion:reduce){#star.ready i{animation:none}}
+/* A shared rail height keeps portrait HUD cards apart on phones and tablets. */
+@media(max-aspect-ratio:1/1){
+  #game{--s:min(1vw,.68dvh);gap:0 2.3vw}
+  #board{width:min(62vw,42dvh)}
+  #game .score,#game .details .frame,#game .next,#game #star{
+    width:calc(25 * var(--s));height:calc(17 * var(--s));padding:0 0 var(--px);
+    font-size:calc(4.4 * var(--s));margin:0;gap:.2em;min-height:0;
+  }
+  #game .score{transform:translateY(calc(-41 * var(--s)))}
+  #game .details .frame:nth-child(1){transform:translateY(calc(-21 * var(--s)))}
+  #game .details .frame:nth-child(2){transform:translateY(calc(-1 * var(--s)))}
+  #game .next{height:calc(26 * var(--s));transform:translateY(calc(23.5 * var(--s)))}
+  #preview{width:calc(18 * var(--s));margin:0}
+  #game #star{height:calc(12 * var(--s));transform:translateY(calc(46 * var(--s)))}
+  #game em{width:calc(2.6 * var(--s));height:calc(2.2 * var(--s))}
+  #game #pad{gap:2vw}
+  #game #pad button{height:min(14.5vw,8.4dvh)}
+  .brand{width:min(35vw,20dvh)}
+}
+.subtitle{margin-top:1%}
+button,.score span,.details span,.next span,.keys,.score b,.details b,h2{ -webkit-text-stroke:.032em currentColor }
+@media(max-aspect-ratio:1/1){
+  #game #pad{align-self:start}
+  #game #well{margin-top:min(2vw,1dvh)}
+}
+@media(min-aspect-ratio:1/1) and (max-aspect-ratio:6/5) and (orientation:landscape){
+  #game{gap:1vw}
+}

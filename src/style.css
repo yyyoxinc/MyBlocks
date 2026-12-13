@@ -164,3 +164,32 @@ button,.score span,.details span,.next span,.keys,.score b,.details b,h2{ -webki
   #pad button{width:7.2vw;min-height:8vw;font-size:3.1vw}
   #pad .gold{width:auto}
 }
+
+/* Board height stays constant while each cell stays square. */
+#board{width:calc(91 * var(--u) * var(--ratio))}
+@media(max-aspect-ratio:1/1){
+  #board{width:min(calc(108.5vw * var(--ratio)),calc(73.5dvh * var(--ratio)))}
+}
+#fresh{width:83%}
+.boards,#speeds{display:grid;gap:.36em;grid-template-columns:repeat(3,minmax(0,1fr))}
+.boards button{flex-direction:column;padding:.72em 0 .85em;gap:.36em;margin:0}
+.boards canvas{height:3.75em;width:auto}
+.boards span{font-size:.88em;letter-spacing:.04em}
+.boards button[aria-pressed=true]{color:#ffda62}
+.boards button[aria-pressed=true]:before{background:#ffdc59}
+.boards button[aria-pressed=true]:after{background:#522644;box-shadow:inset 0 0 0 var(--p) #ec8234}
+.speedLabel{display:flex;justify-content:space-between;align-items:center;margin:.9em .15em .38em}
+.speedLabel span{color:var(--gold)}
+#speeds{grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:.85em}
+#speeds button{margin:0;padding-inline:0;min-height:2.1em}
+#launch .gold{font-size:1.1em}
+@media(max-height:540px) and (orientation:landscape){
+  dialog:has(#speeds),dialog:has(.boards){font-size:clamp(14px,3.9dvh,18px);width:min(88vw,25em)}
+  #sheet{padding:1.05em 1.35em}
+  .boards button{gap:.18em;padding:.52em 0 .66em}
+  .boards canvas{height:2.5em}
+  h2{margin-bottom:.28em}
+  .speedLabel{margin-top:.38em}
+  #speeds{margin-bottom:.2em}
+}
+.boards .hasSave span:before{content:"";display:block;position:absolute;top:.68em;right:.66em;width:.36em;height:.36em;background:#88ffcd;box-shadow:0 0 0 2px #18132e}

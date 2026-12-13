@@ -173,12 +173,14 @@ const preview=$('preview').getContext('2d');
 const CELL=16;
 let sparks=[],trail=null;
 function paintBoard(g,dt,effects){
-  const c=board;
+  const c=board,{width:W,height:H}=g;
   c.setTransform(3,0,0,3,0,0);
   rect(c,0,0,W*16,H*16,'#18132e');
+  // Nearest-neighbor scaling can otherwise drop one-pixel grid lines on small screens.
+  const grid=Math.ceil(c.canvas.width/Math.max(1,c.canvas.clientWidth*devicePixelRatio))/3;
   for(let i=0;i<W;i++)for(let j=0;j<H;j++){
     const x=i*CELL,y=j*CELL;
-    rect(c,x,y,CELL,.34,'#37224b');rect(c,x,y,.34,CELL,'#37224b');
+    rect(c,x,y,CELL,grid,'#37224b');rect(c,x,y,grid,CELL,'#37224b');
     rect(c,x,y,.65,.65,'#6a4368');
     const id=g.board[j][i];
     if(id)block(c,x,y,id-1);
@@ -189,7 +191,7 @@ function paintBoard(g,dt,effects){
       for(const [a,b] of p.cells){
         const x=(a+p.x)*16,y=(b+land)*16;
         rect(c,x+1,y+1,14,14,'#ffeac831');
-        c.strokeStyle='#ffebb6af';c.lineWidth=.7;c.setLineDash([2,2]);
+        c.strokeStyle='#ffebb6af';c.lineWidth=Math.max(.7,grid);c.setLineDash([2,2]);
         c.strokeRect(x+1,y+1,14,14);c.setLineDash([]);
       }
     }
@@ -197,7 +199,7 @@ function paintBoard(g,dt,effects){
   }
   for(const r of g.clearing){
     c.globalAlpha=Math.min(1,g.delay/125);
-    rect(c,0,r*16,128,16,'#fff0b2');c.globalAlpha=1;
+    rect(c,0,r*16,W*16,16,'#fff0b2');c.globalAlpha=1;
   }
   if(trail&&effects){
     c.globalAlpha=trail.time/500;

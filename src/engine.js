@@ -1,5 +1,11 @@
 // Coordinates are local to the top-left of the piece's bounding box.
-const W=8, H=14, SPEED=[1000,900,800,700,600,500,400,300,200,150];
+const BOARDS=[
+  {name:'迷你',width:8,height:14},
+  {name:'标准',width:10,height:18},
+  {name:'进阶',width:12,height:22}
+];
+const RATES=[.75,1,1.25,1.5,2];
+const SPEED=[1000,900,800,700,600,500,400,300,200,150];
 const FORMS=[
   [[0,0],[1,0],[1,1]],                // peach elbow
   [[0,0],[1,0],[2,0]],                // turquoise
@@ -10,7 +16,7 @@ const FORMS=[
   [[0,0],[0,1],[1,1]]                 // green elbow
 ];
 const BAG=[0,0,6,6,1,1,1,2,2,3,4,5];
-const emptyRow=()=>Array(W).fill(0);
+
 const widthOf=cells=>1+Math.max(...cells.map(([x])=>x));
 const heightOf=cells=>1+Math.max(...cells.map(([,y])=>y));
 function rotate(cells,dir){
@@ -28,15 +34,20 @@ function validPiece(p){
 }
 
 class LakeGame{
-  constructor(emit=()=>{},save=null){
+  constructor(emit=()=>{},save=null,size=1){
     this.emit=emit;
-    this.board=Array.from({length:H},emptyRow);
+    const data=save?JSON.parse(save):null;
+    this.size=data?(data.version===1?0:data.size):size;
+    if(!Number.isInteger(this.size)||!BOARDS[this.size])throw Error('棋盘规格无效');
+    const {width,height}=BOARDS[this.size];
+    this.width=width;this.height=height;
+    this.board=Array.from({length:height},()=>Array(width).fill(0));
     this.bag=[];
     this.score=this.lines=this.combo=this.energy=0;
     this.clearing=[];
     this.over=false;
-    if(save){
-      this.restore(save);
+    if(data){
+      this.restore(data);
     }else{
       this.next=this.draw();
       this.spawn();
@@ -57,7 +68,7 @@ class LakeGame{
   spawn(){
     const id=this.next,cells=FORMS[id];
     this.next=this.draw();
-    this.p={id,cells,x:Math.floor((W-widthOf(cells))/2),y:0};
+    this.p={id,cells,x:Math.floor((this.width-widthOf(cells))/2),y:0};
     this.fall=this.lock=this.resets=0;
     if(!this.fits(this.p)){
       this.over=true;
@@ -149,13 +160,13 @@ class LakeGame{
     this.lines+=count;
     this.score+=bonus;
     this.board=this.board.filter((_,i)=>!rows.includes(i));
-    while(this.board.length<H)this.board.unshift(emptyRow());
+    while(this.board.length<this.height)this.board.unshift(Array(this.width).fill(0));
     this.clearing=[];
     this.emit('clear',{bonus,count,charged,level:this.level>level});
     this.spawn();
     if(!this.over)this.emit('save');
   }
-  tick(dt){
+  tick(dt,gear=2){
     if(this.over)return;
     if(this.clearing.length){
       this.delay-=dt;
@@ -163,9 +174,10 @@ class LakeGame{
       return;
     }
     if(this.down()){
-      this.fall+=dt;
+      // Accumulate base-speed milliseconds so switching gear keeps the current fraction.
+      this.fall+=dt*(RATES[gear-1]??1);
       const period=SPEED[this.level-1];
-      if(this.fall>=period){
+      while(this.fall>=period && this.down()){
         this.fall-=period;
         this.p.y++;
       }
@@ -176,13 +188,12 @@ class LakeGame{
   }
   snapshot(){
     const {board,bag,next,p,score,lines,combo,energy,resets,fall,lock,clearing,delay}=this;
-    return JSON.stringify({version:1,board,bag,next,p,score,lines,combo,energy,resets,fall,lock,clearing,delay});
+    return JSON.stringify({version:2,size:this.size,board,bag,next,p,score,lines,combo,energy,resets,fall,lock,clearing,delay});
   }
-  restore(data){
-    const s=JSON.parse(data);
+  restore(s){
     const bounded=(v,max)=>Number.isInteger(v)&&v>=0&&v<=max;
-    if(s.version!==1 || s.board.length!==H ||
-       !s.board.every(r=>r.length===W&&r.every(i=>bounded(i,FORMS.length))) ||
+    if(![1,2].includes(s.version) || s.board.length!==this.height ||
+       !s.board.every(r=>r.length===this.width&&r.every(i=>bounded(i,FORMS.length))) ||
        !Array.isArray(s.bag)||s.bag.length>BAG.length ||
        ![...s.bag,s.next].every(i=>bounded(i,FORMS.length-1)) ||
        !validPiece(s.p) || !bounded(s.energy,4) || !bounded(s.resets,10) ||
@@ -197,4 +208,4 @@ class LakeGame{
     }else if(!this.fits(this.p))throw Error('位置无效');
   }
 }
-if(typeof module!=='undefined')module.exports={LakeGame,FORMS,BAG,W,H,SPEED,rotate};
+if(typeof module!=='undefined')module.exports={LakeGame,FORMS,BAG,BOARDS,RATES,SPEED,rotate};

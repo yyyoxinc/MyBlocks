@@ -39,8 +39,12 @@ def layouts():
     for touch,sets in [(False,[(1920,1080),(1440,900),(1366,768),(1280,960),(1024,768),(900,800),(1024,1024)]),
                        (True,[(390,844),(375,667),(320,568),(360,800),(430,932),(768,1024),(820,1180),(844,390),(667,375),(568,320),(1024,768),(900,800),(915,412)])]:
         t=page(*sets[0],touch)
-        for play in (False,True):
-            if play:t.click('#start')
+        for play in ('menu',0,1,2):
+            if play!='menu':
+                if play:
+                    t.keyboard.press('p');t.click('dialog [data-do=home]');t.click('#fresh')
+                else:t.click('#start')
+                t.click(f'[data-size="{play}"]');t.click('#go')
             for w,h in sets:
                 t.set_viewport_size(dict(width=w,height=h))
                 issues=overlap(t)
@@ -57,7 +61,7 @@ def desktop():
     t.click('nav [data-do=help]');t.click('dialog [data-do=back]')
     t.click('[data-do=settings]');t.click('dialog [data-do=music]');key('Escape')
     assert t.evaluate('settings.music')==False
-    key('Enter')
+    key('Enter');key('Enter')
     assert t.is_visible('#board')
     t.wait_for_function("audio?.state==='running'")
     key('m');assert t.evaluate('settings.muted')
@@ -71,7 +75,7 @@ def desktop():
     assert t.inner_text('#heading')=='已暂停'
     t.click('dialog [data-do=home]');assert t.inner_text('#start')=='继续游戏'
     t.context.set_offline(False);t.reload();t.click('#start')
-    assert t.evaluate('JSON.parse(game.snapshot()).board')==t.evaluate('JSON.parse(localStorage["my-blocks.v1.save"]).board')
+    assert t.evaluate('JSON.parse(game.snapshot()).board')==t.evaluate('JSON.parse(localStorage["my-blocks.v1.save.1"]).board')
     assert not t.evaluate('settings.ghost')
     key('r');key('Escape');assert not t.is_visible('dialog')
     key('Escape');assert t.is_visible('dialog'),"Esc should pause"
@@ -83,8 +87,8 @@ def desktop():
     for i in range(30):
         key('Space')
         if t.is_visible('dialog'):break
-    assert t.is_visible('dialog') and t.evaluate('stats.games')==1
-    assert not t.evaluate('load("save")')
+    assert t.is_visible('dialog') and t.evaluate('slots[1].stats.games')==1
+    assert not t.evaluate('load("save.1")')
     t.click('dialog [data-do=home]');t.click('[data-do=records]')
     assert '已完成 1 局' in t.inner_text('#sheet')
     t.close()
@@ -92,7 +96,7 @@ def desktop():
 
 def touch():
     t=page(390,844,True)
-    t.tap('#start')
+    t.tap('#start');t.tap('#go')
     x=t.evaluate('game.p.x')
     t.tap('[data-act=left]');assert t.evaluate('game.p.x')==x-1
     t.tap('[data-act=right]');t.tap('[data-act=soft]')
@@ -110,7 +114,7 @@ def touch():
     print('touch pad, board drag, quick swipe OK',flush=True)
 
 def star():
-    t=page(1440,900);t.click('#start')
+    t=page(1440,900);t.click('#start');t.click('[data-size="0"]');t.click('#go')
     t.evaluate("""()=>{
       game.energy=3;game.board[13].fill(2);game.board[13][3]=0;
       game.p={x:3,y:0,id:5,cells:FORMS[5]};game.next=0;update()
@@ -123,10 +127,10 @@ def star():
     print('line animation, star and UI counters OK',flush=True)
 def storage():
     t=page(390,844,True)
-    t.evaluate('localStorage.setItem("my-blocks.v1.save","broken")');t.reload()
+    t.evaluate('localStorage.setItem("my-blocks.v1.save.1","broken")');t.reload()
     t.tap('#start');assert t.is_visible('#board')
     t.tap('#pause');t.tap('[data-do=home]')
-    t.tap('#fresh');t.tap('[data-do=cancel]')
+    t.tap('#fresh');t.tap('dialog [data-do=new]');t.tap('[data-do=cancel]');t.tap('[data-do=back]')
     assert t.is_visible('#home')
     t.close()
     # Fresh blank context, no origin storage, no network. Inject standalone markup.
@@ -137,7 +141,7 @@ def storage():
     t.set_content((root/'dist/index.html').read_text(),wait_until='load')
     t.evaluate('document.fonts.ready')
     assert t.evaluate("offlineStorage && !!document.fonts.check('12px Pixel')")
-    t.keyboard.press('Enter');t.keyboard.press('Space');t.keyboard.press('p')
+    t.keyboard.press('Enter');t.keyboard.press('Enter');t.keyboard.press('Space');t.keyboard.press('p')
     score=t.inner_text('#points')
     assert int(score)>0
     t.click('dialog [data-do=home]');t.click('#start')
@@ -151,10 +155,66 @@ def fullscreen():
     t.keyboard.press('f');t.wait_for_function('!document.fullscreenElement')
     t.close()
     print('full screen on/off OK',flush=True)
+def presets():
+    t=page(390,844,True)
+    t.tap('#start')
+    assert t.get_attribute('[data-size="1"]','aria-pressed')=='true'
+    assert t.get_attribute('[data-gear="2"]','aria-pressed')=='true'
+    for i in range(1,6):
+        t.tap(f'[data-gear="{i}"]')
+        assert t.get_attribute(f'[data-gear="{i}"]','aria-pressed')=='true'
+    for i,(w,h) in enumerate([(8,14),(10,18),(12,22)]):
+        t.tap(f'[data-size="{i}"]')
+        assert t.inner_text('#go')=='开始游戏'
+        t.tap('#go')
+        assert t.evaluate('[game.width,game.height]')==[w,h]
+        t.tap('[data-act=drop]');t.tap('#pause')
+        assert t.get_attribute('[data-gear="5"]','aria-pressed')=='true'
+        snap=t.evaluate('game.snapshot()')
+        t.keyboard.press('1');assert t.evaluate('settings.gear')==1
+        assert t.evaluate('game.snapshot()')==snap
+        t.tap('[data-gear="5"]')
+        t.tap('dialog [data-do=home]');t.tap('#fresh')
+    assert t.locator('.boards .hasSave').count()==3
+    t.tap('[data-do=back]');t.reload()
+    assert t.evaluate('settings.gear===5 && settings.size===2')
+    t.tap('#fresh')
+    for i in [2,0,1]:
+        t.tap(f'[data-size="{i}"]')
+        assert t.inner_text('#go')=='继续游戏'
+        t.tap('#go');assert t.evaluate('game.size')==i
+        assert t.evaluate('game.board.flat().some(Boolean)')
+        if i!=1:
+            t.tap('#pause');t.tap('dialog [data-do=home]');t.tap('#fresh')
+    for _ in range(30):
+        t.keyboard.press('Space')
+        if t.is_visible('dialog'):break
+    t.tap('dialog [data-do=home]');t.tap('[data-do=records]')
+    for i in range(3):
+        t.tap(f'[data-size="{i}"]')
+        assert f'已完成 {int(i==1)} 局' in t.inner_text('#record')
+    t.close()
+    print('five speeds, default, live switch, three independent saves and records OK',flush=True)
+
+def migration():
+    t=page(1024,768)
+    t.evaluate("""()=>{
+      const old=JSON.parse(new LakeGame(()=>{},null,0).snapshot());
+      old.version=1;delete old.size;old.score=127;
+      localStorage.setItem('my-blocks.v1.save',JSON.stringify(old));
+      localStorage.setItem('my-blocks.v1.stats',JSON.stringify({score:953,games:1}));
+    }""")
+    t.reload();t.click('[data-do=records]')
+    assert '00953' in t.inner_text('#record')
+    t.click('[data-do=back]');t.click('#start')
+    assert t.evaluate('game.size===0 && game.score===127 && settings.gear===2')
+    t.close()
+    print('V1.0 mini save and score migration OK',flush=True)
+
 with server() as url,sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=shutil.which('chromium'))
     try:
-        for check in [layouts,desktop,touch,star,storage,fullscreen]:
+        for check in [layouts,desktop,touch,star,storage,fullscreen,presets,migration]:
             if len(sys.argv)==1 or check.__name__ in sys.argv:check()
     finally:
         b.close()

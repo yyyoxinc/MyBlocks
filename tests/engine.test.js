@@ -1,7 +1,8 @@
-const {LakeGame,FORMS,BAG,W,H,SPEED,rotate}=require('../src/engine');
+const {LakeGame,FORMS,BAG,BOARDS,RATES,SPEED,rotate}=require('../src/engine');
 const test=require('node:test'), assert=require('node:assert/strict');
 function at(g,id,x,y,cells=FORMS[id]){g.p={id,x,y,cells}}
 function clear(g,n){
+  const H=g.height;
   for(let i=H-n;i<H;i++){g.board[i].fill(2);g.board[i][0]=0}
   at(g,n===1?5:n===2?2:1,0,H-n,Array.from({length:n},(_,i)=>[0,i]));
   g.act('drop');
@@ -14,16 +15,16 @@ test('一袋中各种形状数量正确',()=>{
   assert.deepEqual([g.p.id,g.next,...g.bag].sort(),BAG.slice().sort());
 });
 test('触底 500 毫秒锁定，不能穿墙',()=>{
-  const g=new LakeGame(); at(g,2,0,13);
+  const g=new LakeGame(); at(g,2,0,g.height-1);
   assert(!g.act('left'));assert(!g.act('soft'));
-  g.tick(499);assert(!g.board[13][0]);
-  g.act('right');g.tick(499);assert(!g.board[13][1]);g.tick(1);assert(g.board[13][1]);
+  g.tick(499);assert(!g.board[g.height-1][0]);
+  g.act('right');g.tick(499);assert(!g.board[g.height-1][1]);g.tick(1);assert(g.board[g.height-1][1]);
 });
 test('旋转四次复原，右墙底边踢墙仍合法',()=>{
   const g=new LakeGame();
   for(const f of FORMS)assert.deepEqual(rotate(rotate(rotate(rotate(f,1),1),1),1),f);
-  at(g,1,7,11,rotate(FORMS[1],1));assert(g.act('ccw'));assert(g.fits(g.p));
-  at(g,1,0,13);assert(g.act('cw'));assert(g.fits(g.p));
+  at(g,1,g.width-1,g.height-3,rotate(FORMS[1],1));assert(g.act('ccw'));assert(g.fits(g.p));
+  at(g,1,0,g.height-1);assert(g.act('cw'));assert(g.fits(g.p));
 });
 test('单、双、三消与连续得分，升至顶级',()=>{
   const g=new LakeGame();
@@ -40,13 +41,13 @@ test('消行 4 次充能，星星不能重复使用',()=>{
 });
 test('加速与直落，生成位置堵塞即结束',()=>{
   const g=new LakeGame();at(g,2,0,0);
-  g.next=5;g.board[0][3]=1;g.act('soft');g.act('drop');assert.equal(g.score,25);
+  g.next=5;g.board[0][Math.floor((g.width-1)/2)]=1;g.act('soft');g.act('drop');assert.equal(g.score,2*(g.height-1)-1);
   assert(g.over);assert(!g.act('drop'));
 });
 test('中途及消行动画中可恢复，损坏存档被拒绝',()=>{
   const g=new LakeGame();g.act('soft');
   assert.equal(new LakeGame(()=>{},g.snapshot()).snapshot(),g.snapshot());
-  g.board[13].fill(1);g.board[13][0]=0;at(g,5,0,13);g.act('drop');
+  g.board[g.height-1].fill(1);g.board[g.height-1][0]=0;at(g,5,0,g.height-1);g.act('drop');
   const b=new LakeGame(()=>{},g.snapshot());b.tick(250);assert.equal(b.lines,1);
   assert.throws(()=>new LakeGame(()=>{},'{}'));
 });
@@ -54,13 +55,51 @@ test('100 局连续落子、随机旋转与存档读取',()=>{
   let seed=21;
   const rand=()=>((seed=seed*16807%2147483647)/2147483647);
   for(let i=0;i<100;i++){
-    let g=new LakeGame();
+    let g=new LakeGame(()=>{},null,i%3);
     for(let j=0;j<300&&!g.over;j++){
       for(let k=0;k<8;k++)g.act(['left','right','cw','ccw','soft','star'][Math.floor(rand()*6)]);
       assert(g.fits(g.p));g.act('drop');
       if(!g.over){g=new LakeGame(()=>{},g.snapshot());g.tick(250)}
-      assert.equal(g.board.length,H);assert(g.board.every(r=>r.length===W));
+      assert.equal(g.board.length,g.height);assert(g.board.every(r=>r.length===g.width));
     }
     assert(g.over);
   }
+});
+
+test('三种棋盘的生成、底部碰撞、消行、存档',()=>{
+  [[8,14],[10,18],[12,22]].forEach(([w,h],size)=>{
+    const g=new LakeGame(()=>{},null,size);
+    assert.equal(g.width,w);assert.equal(g.height,h);
+    assert.equal(g.landing(),h-1-Math.max(...g.p.cells.map(c=>c[1])));
+    clear(g,3);assert.equal(g.lines,3);
+    const b=new LakeGame(()=>{},g.snapshot());
+    assert.equal(b.size,size);assert.equal(b.board.length,h);assert.equal(b.board[0].length,w);
+    assert.throws(()=>new LakeGame(()=>{},JSON.stringify({...JSON.parse(g.snapshot()),size:(size+1)%3})));
+  });
+});
+test('V1.0 存档自动识别为迷你棋盘',()=>{
+  const s=JSON.parse(new LakeGame(()=>{},null,0).snapshot());
+  s.version=1;delete s.size;
+  const g=new LakeGame(()=>{},JSON.stringify(s));
+  assert.equal(g.size,0);assert.deepEqual(g.board,s.board);
+});
+test('五档 × 十级下落间隔，锁定和消行动画不随倍率变化',()=>{
+  assert.deepEqual(RATES,[.75,1,1.25,1.5,2]);
+  const original=[1000,900,800,700,600,500,400,300,200,150];
+  RATES.forEach((rate,i)=>{
+    for(const [level,base] of original.entries()){
+      const g=new LakeGame();g.lines=level*10;
+      g.tick(base/rate-0.1,i+1);assert.equal(g.p.y,0);
+      g.tick(.2,i+1);assert.equal(g.p.y,1);
+      g.board[g.height-1].fill(1);g.board[g.height-1][0]=0;at(g,5,0,g.height-1);
+      g.tick(499,i+1);assert(!g.busy);g.tick(1,i+1);assert(g.busy);
+      g.tick(249,i+1);assert(g.busy);g.tick(1,i+1);assert(!g.busy);
+    }
+  });
+});
+test('切档或读档保留下落进度，五档低帧率下不漏格',()=>{
+  const g=new LakeGame();g.tick(500);
+  const b=new LakeGame(()=>{},g.snapshot());
+  b.tick(249,5);assert.equal(b.p.y,0);b.tick(1,5);assert.equal(b.p.y,1);
+  b.lines=90;b.tick(74,5);b.tick(80,5);assert.equal(b.p.y,3);
 });

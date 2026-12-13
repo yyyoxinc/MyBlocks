@@ -1,5 +1,5 @@
 const modal=$('modal');
-const storagePrefix='my-blocks.v1.';
+const storagePrefix='my-blocks.right.v1.';
 let memory={},offlineStorage=false;
 function load(key){
   if(offlineStorage)return memory[key];
@@ -245,7 +245,8 @@ function sheet(id){
       html=title('选择棋盘')+sizePicker()+speedPicker()+
         '<div id="launch"></div>'+btn('back','返回');break;
     case 'pause':
-      html=title('已暂停','pause')+speedPicker()+btn('resume','继续游戏',true)+btn('new','重新开始')+
+      html=title('已暂停','pause')+speedPicker()+btn('resume','继续游戏',true)+
+        btn('layout',$('game').classList.contains('rightBoard')?'切换到原布局':'切换到右侧棋盘')+btn('new','重新开始')+
         btn('settings','游戏设置')+btn('help','玩法说明')+btn('home','保存并退出');break;
     case 'confirm':
       html=title('重新开始？')+'<p>仅覆盖「'+BOARDS[choice].name+'」棋盘的本局进度。最高纪录和其他棋盘的进度会保留。</p>'+btn('yes','开始新的一局',true)+btn('cancel','取消');break;
@@ -299,6 +300,9 @@ function doAction(action){
     case 'setup':case 'records':choice=settings.size;sheet(action);break;
     case 'go':start(false);break;
     case 'yes':start(true);break;
+    case 'layout':
+      $('game').classList.toggle('rightBoard');
+      closeSheet();break;
     case 'resume':closeSheet();break;
     case 'new':sheet('confirm');break;
     case 'cancel':case 'back':backOut();break;

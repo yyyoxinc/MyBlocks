@@ -32,6 +32,13 @@ def overlap(t):
         if(r.x<-.1||r.y<-.1||r.right>innerWidth+.1||r.bottom>innerHeight+.1)issues.push('offscreen '+name);
         for(const [other,b] of list.slice(0,i))if(Math.min(b.right,r.right)-Math.max(b.x,r.x)>1&&Math.min(b.bottom,r.bottom)-Math.max(b.y,r.y)>1)issues.push(name+' x '+other);
       });
+      const well=document.querySelector('#well').getBoundingClientRect();
+      if(well.width && document.querySelector('#game.rightBoard')){
+        if(well.x+well.width/2<=innerWidth/2)issues.push('board not on right');
+        for(const el of document.querySelectorAll('.score,.next,#star')){
+          if(el.getBoundingClientRect().right>=well.left)issues.push('HUD not on left');
+        }
+      }
       return issues;
     }""")
 
@@ -51,6 +58,39 @@ def layouts():
                 if issues:errors.append(('layout',touch,play,w,h,issues))
         t.close()
     print('layout matrix completed',flush=True)
+
+def switch_layout():
+    for w,h,touch in [(320,568,True),(390,844,True),(568,320,True),(900,800,True),(1280,720,False)]:
+        t=page(w,h,touch)
+        t.evaluate('''()=>{
+            localStorage.setItem('my-blocks.v1.save.2','original game');
+            localStorage.setItem('my-blocks.v1.stats.2','original record');
+        }''')
+        t.reload()
+        t.click('#start');t.click('#go')
+        t.keyboard.press('Space')
+        initial=t.locator('#board').bounding_box()
+        for right in (False,True):
+            t.click('#pause')
+            btn=t.locator('[data-do=layout]')
+            assert btn.inner_text()==('切换到右侧棋盘' if right else '切换到原布局')
+            assert t.evaluate('''()=>{
+                const s=document.getElementById('sheet');
+                return s.scrollHeight<=s.clientHeight+1 && s.scrollWidth<=s.clientWidth+1
+            }'''),(w,h)
+            state='JSON.stringify([game.board,game.score,game.p.id,game.p.x,game.next,settings.gear])'
+            saved=t.evaluate(state)
+            btn.click()
+            assert t.evaluate('playing()') and t.evaluate(state)==saved
+            moved=t.locator('#board').bounding_box()
+            assert moved['width']==initial['width'] and moved['height']==initial['height']
+            assert moved['x']==initial['x'] if right else moved['x']<initial['x']
+            assert not overlap(t)
+        assert t.evaluate('''localStorage['my-blocks.v1.save.2']==='original game' &&
+          localStorage['my-blocks.v1.stats.2']==='original record' &&
+          !!localStorage['my-blocks.right.v1.save.2']''')
+        t.close()
+    print('same game, board dimensions, pause layout switch and separate saves OK',flush=True)
 
 def desktop():
     t=page(1366,768)
@@ -75,7 +115,7 @@ def desktop():
     assert t.inner_text('#heading')=='已暂停'
     t.click('dialog [data-do=home]');assert t.inner_text('#start')=='继续游戏'
     t.context.set_offline(False);t.reload();t.click('#start')
-    assert t.evaluate('JSON.parse(game.snapshot()).board')==t.evaluate('JSON.parse(localStorage["my-blocks.v1.save.2"]).board')
+    assert t.evaluate('JSON.parse(game.snapshot()).board')==t.evaluate('JSON.parse(localStorage["my-blocks.right.v1.save.2"]).board')
     assert not t.evaluate('settings.ghost')
     key('r');key('Escape');assert not t.is_visible('dialog')
     key('Escape');assert t.is_visible('dialog'),"Esc should pause"
@@ -127,7 +167,7 @@ def star():
     print('line animation, star and UI counters OK',flush=True)
 def storage():
     t=page(390,844,True)
-    t.evaluate('localStorage.setItem("my-blocks.v1.save.2","broken")');t.reload()
+    t.evaluate('localStorage.setItem("my-blocks.right.v1.save.2","broken")');t.reload()
     t.tap('#start');assert t.is_visible('#board')
     t.tap('#pause');t.tap('[data-do=home]')
     t.tap('#fresh');t.tap('dialog [data-do=new]');t.tap('[data-do=cancel]');t.tap('[data-do=back]')
@@ -204,8 +244,8 @@ def migration():
     t.evaluate("""()=>{
       const old=JSON.parse(new LakeGame(()=>{},null,0).snapshot());
       old.version=1;delete old.size;old.score=127;
-      localStorage.setItem('my-blocks.v1.save',JSON.stringify(old));
-      localStorage.setItem('my-blocks.v1.stats',JSON.stringify({score:953,games:1}));
+      localStorage.setItem('my-blocks.right.v1.save',JSON.stringify(old));
+      localStorage.setItem('my-blocks.right.v1.stats',JSON.stringify({score:953,games:1}));
     }""")
     t.reload();t.click('[data-do=records]')
     assert '00953' in t.inner_text('#record')
@@ -356,7 +396,7 @@ def gestures():
 with server() as url,sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=shutil.which('chromium'))
     try:
-        for check in [layouts,desktop,touch,star,storage,fullscreen,presets,migration,upgrade,large,guides,gestures]:
+        for check in [layouts,switch_layout,desktop,touch,star,storage,fullscreen,presets,migration,upgrade,large,guides,gestures]:
             if len(sys.argv)==1 or check.__name__ in sys.argv:check()
     finally:
         b.close()

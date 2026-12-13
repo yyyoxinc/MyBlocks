@@ -171,9 +171,16 @@ button,.score span,.details span,.next span,.keys,.score b,.details b,h2{ -webki
   #board{width:min(calc(108.5vw * var(--ratio)),calc(73.5dvh * var(--ratio)))}
 }
 #fresh{width:83%}
-.boards,#speeds{display:grid;gap:.36em;grid-template-columns:repeat(3,minmax(0,1fr))}
-.boards button{flex-direction:column;padding:.72em 0 .85em;gap:.36em;margin:0}
-.boards canvas{height:3.75em;width:auto}
+dialog:has(.boards){width:min(94vw,20em)}
+.boards,#speeds{display:grid;gap:.36em;grid-template-columns:repeat(2,minmax(0,1fr))}
+.boards button{display:grid;grid-template-columns:2em 3.65em;grid-template-rows:1fr 1fr;justify-items:center;padding:.68em 0 .8em;gap:.16em .36em;margin:0}
+.boards b{font-weight:400;align-self:end}
+.boards span{align-self:start}
+.boards canvas{grid-row:1/3;height:3.25em;width:auto;image-rendering:auto}
+@media(max-width:350px){
+  #sheet:has(.boards){padding-inline:1em}
+  .boards button{font-size:.9em}
+}
 .boards span{font-size:.88em;letter-spacing:.04em}
 .boards button[aria-pressed=true]{color:#ffda62}
 .boards button[aria-pressed=true]:before{background:#ffdc59}
@@ -186,13 +193,19 @@ button,.score span,.details span,.next span,.keys,.score b,.details b,h2{ -webki
 @media(max-height:540px) and (orientation:landscape){
   dialog:has(#speeds),dialog:has(.boards){font-size:clamp(14px,3.9dvh,18px);width:min(88vw,25em)}
   #sheet{padding:1.05em 1.35em}
-  .boards button{gap:.18em;padding:.52em 0 .66em}
+  #modal:has(.boards){width:min(94vw,34em)}
+  .boards{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .boards button{gap:.18em;padding:.62em 0 .76em}
+  #launch{display:flex;gap:.45em}
+  #launch button{font-size:1em}
+  #sheet:has(.boards) p{line-height:1.2}
+  #sheet:has(.boards) .summary{margin:.2em 0}
   .boards canvas{height:2.5em}
   h2{margin-bottom:.28em}
   .speedLabel{margin-top:.38em}
   #speeds{margin-bottom:.2em}
 }
-.boards .hasSave span:before{content:"";display:block;position:absolute;top:.68em;right:.66em;width:.36em;height:.36em;background:#88ffcd;box-shadow:0 0 0 2px #18132e}
+.boards .hasSave span:before{content:"";display:block;position:absolute;top:.66em;right:.66em;z-index:1;width:.38em;height:.38em;background:#88ffcd;box-shadow:0 0 0 2px #18132e}
 
 /* Touch and speed settings */
 #rate{display:inline-grid;grid-template-columns:3em 1em 2.6em;text-align:center;white-space:nowrap}

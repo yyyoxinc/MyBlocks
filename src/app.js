@@ -22,18 +22,23 @@ function vibrate(pattern){
   try{navigator.vibrate(pattern)}catch{/* Some embedded browsers block haptics. */}
 }
 // V1.0 occupied the unsuffixed keys. Keep that slot for the mini board.
-const slotKey=(name,i)=>i===0?name:name+'.'+i;
+const slotKey=(name,i)=>BOARDS[i].slot===0?name:name+'.'+BOARDS[i].slot;
 const slots=BOARDS.map((_,i)=>{
   const stats={score:0,lines:0,level:1,games:0,...readObject(slotKey('stats',i))};
   for(const k of Object.keys(stats))if(!Number.isSafeInteger(stats[k])||stats[k]<0)stats[k]=0;
   return {stats,save:load(slotKey('save',i))};
 });
 if(!Number.isInteger(settings.gear)||!RATES[settings.gear-1])settings.gear=2;
-if(!Number.isInteger(settings.size)||!BOARDS[settings.size])settings.size=slots[0].save?0:1;
+// Keep the stored preference compatible with older builds, even after a rollback.
+const preferred=boardIndex(settings.size);
+settings.size=preferred>=0?preferred:settings.size===undefined&&slots[0].save?0:1;
+function saveSettings(){
+  write('settings',JSON.stringify({...settings,size:BOARDS[settings.size].slot}));
+}
 let choice=settings.size;
 let game=null,view='home',page='',back='',previousScreen='',newRecord=false;
 let last=performance.now(),lastScene=-Infinity,dirty=true,toastTimer,bonusTimer;
-let repeat=null,gesture=null;
+let repeat=null,gesture=null,lastSlide=-Infinity;
 const padNumber=(n,k=2)=>String(n).padStart(k,'0');
 const playing=()=>view==='game'&&!modal.open&&!game.over;
 function toast(s){
@@ -65,6 +70,13 @@ function message(text){
 }
 function event(name,data){
   const fx=settings.motion;
+  if(name==='left'||name==='right'){
+    // A single swipe can cross dozens of columns in one frame.
+    const now=performance.now();
+    if(game.width<20||now-lastSlide>=45){sound(name);lastSlide=now}
+    dirty=true;
+    return;
+  }
   if(name==='place'){
     gesture=null;
     vibrate(12);
@@ -121,7 +133,7 @@ function start(fresh){
   if(modal.open)closeSheet();
   const {save}=slots[choice];
   settings.size=choice;
-  write('settings',JSON.stringify(settings));
+  saveSettings();
   if(!fresh&&save){
     try{
       game=new LakeGame(event,save);
@@ -129,7 +141,8 @@ function start(fresh){
     }catch{game=new LakeGame(event,null,choice);toast('旧存档无法读取，已开启新的一局')}
   }else game=new LakeGame(event,null,choice);
   const canvas=$('board');
-  canvas.width=game.width*CELL*3;canvas.height=game.height*CELL*3;
+  const scale=game.width>=50?1:game.width>=20?2:3;
+  canvas.width=game.width*CELL*scale;canvas.height=game.height*CELL*scale;
   canvas.style.setProperty('--ratio',game.width/game.height);
   canvas.setAttribute('aria-label',game.width+' 列 '+game.height+' 行棋盘');
   view='game';sparks=[];trail=null;last=performance.now();
@@ -148,7 +161,7 @@ function summary(s){
 function sizePicker(){
   return '<div class="boards" role="group" aria-label="棋盘规格">'+BOARDS.map((b,i)=>
     '<button data-size="'+i+'"><canvas width="'+b.width*4+'" height="'+b.height*4+'" aria-hidden="true"></canvas>'+
-    b.name+'<span>'+b.width+'×'+b.height+'</span></button>').join('')+'</div>';
+    '<b>'+b.name+'</b><span>'+b.width+'×'+b.height+'</span></button>').join('')+'</div>';
 }
 function showSize(i){
   choice=i;
@@ -167,12 +180,15 @@ function showSize(i){
       }catch{/* Invalid saves are handled on launch. */}
     }
     button.classList.toggle('hasSave',Boolean(savedBoard));
-    const colors=['#55ddd4','#ffd44e','#ec85fa'];
+    const colors=['#55ddd4','#ffd44e','#ec85fa','#ff797f'];
+    const unit=Math.ceil(width/14);
     for(let x=0;x<width;x++)for(let y=0;y<height;y++){
-      const depth=[3,3,1,2,0,1,3,4,1,0,2,4][x];
-      const fill=y>=height-depth||((x===Math.floor(width/2)-1||x===Math.floor(width/2))&&y===4)||(x===Math.floor(width/2)&&y===5);
+      const depth=[3,3,1,2,0,1,3,4,1,0,2,4][Math.floor(x/unit)%12]*unit;
+      const dx=Math.floor((x-width/2)/unit),dy=Math.floor(y/unit);
+      const fill=y>=height-depth||((dx===-1||dx===0)&&dy===4)||(dx===0&&dy===5);
       const color=savedBoard?tints[savedBoard[y][x]-1]?.[2]:fill?colors[n]:null;
-      rect(c,x*4,y*4,3,3,color||'#493658');
+      const side=width>=20&&color?4:3;
+      rect(c,x*4,y*4,side,side,color||'#493658');
     }
   });
   if(page==='records'){
@@ -201,7 +217,7 @@ function showSpeed(){
 }
 function setSpeed(gear){
   settings.gear=gear;
-  write('settings',JSON.stringify(settings));
+  saveSettings();
   showSpeed();
   $('speeds').children[gear-1].focus();
   sound('open');
@@ -232,7 +248,7 @@ function sheet(id){
       html=title('已暂停','pause')+speedPicker()+btn('resume','继续游戏',true)+btn('new','重新开始')+
         btn('settings','游戏设置')+btn('help','玩法说明')+btn('home','保存并退出');break;
     case 'confirm':
-      html=title('重新开始？')+'<p>仅覆盖'+BOARDS[choice].name+'棋盘的本局进度。最高纪录和其他棋盘的进度会保留。</p>'+btn('yes','开始新的一局',true)+btn('cancel','取消');break;
+      html=title('重新开始？')+'<p>仅覆盖「'+BOARDS[choice].name+'」棋盘的本局进度。最高纪录和其他棋盘的进度会保留。</p>'+btn('yes','开始新的一局',true)+btn('cancel','取消');break;
     case 'end':
       html=title(newRecord?'新纪录！':'本局结束',newRecord?'cup':'star')+summary(game)+
         btn('yes','再来一局',true)+btn('home','返回主菜单');break;
@@ -297,13 +313,13 @@ function doAction(action){
     }
     case 'mute':
       settings.muted=!settings.muted;syncUI();sound('open');
-      write('settings',JSON.stringify(settings));break;
+      saveSettings();break;
     case 'music':case 'fx':case 'ghost':case 'motion':case 'haptics':
       if(action==='motion'){sparks=[];trail=null}
       settings[action]=!settings[action];
       if(action==='haptics'&&settings.haptics)vibrate(18);
       if(['fx','music'].includes(action)&&settings[action])settings.muted=false;
-      write('settings',JSON.stringify(settings));dirty=true;lastScene=-Infinity;
+      saveSettings();dirty=true;lastScene=-Infinity;
       const returnTo=back;sheet('settings');back=returnTo;
       modal.querySelector('[data-do='+action+']').focus();syncUI();break;
   }
@@ -314,7 +330,7 @@ document.addEventListener('click',e=>{
   if(b.hasAttribute('data-size')){showSize(+b.dataset.size);b.focus();sound('open')}
   else if(b.hasAttribute('data-sense')){
     settings.sensitivity=+b.dataset.sense;
-    write('settings',JSON.stringify(settings));
+    saveSettings();
     showSensitivity();b.focus();sound('open');
   }
   else if(b.dataset.gear)setSpeed(+b.dataset.gear);
@@ -330,7 +346,7 @@ function action(kind){
 const keymap={ArrowLeft:'left',ArrowRight:'right',ArrowDown:'soft',ArrowUp:'cw',KeyZ:'ccw',Space:'drop',KeyX:'star'};
 function press(kind,source){
   action(kind);
-  if(['left','right','soft'].includes(kind))repeat={kind,source,next:performance.now()+(kind==='soft'?58:165)};
+  if(['left','right','soft'].includes(kind))repeat={kind,source,count:0,next:performance.now()+(kind==='soft'?58:165)};
 }
 document.addEventListener('keydown',e=>{
   if(e.metaKey||e.ctrlKey||e.altKey)return;
@@ -381,7 +397,7 @@ $('board').addEventListener('pointerdown',e=>{
   if(!playing()||game.busy||gesture||e.button!==0)return;
   $('board').setPointerCapture(e.pointerId);
   const cell=$('board').getBoundingClientRect().width/game.width;
-  gesture=new BoardSwipe(e.clientX,e.clientY,e.timeStamp,cell,settings.sensitivity);
+  gesture=new BoardSwipe(e.clientX,e.clientY,e.timeStamp,cell,settings.sensitivity,game.width);
   gesture.id=e.pointerId;
 });
 function trackSwipe(e){
@@ -417,7 +433,13 @@ function loop(now){
   }
   music(view==='game'&&!modal.open);
   if(playing()){
-    if(repeat&&now>=repeat.next){action(repeat.kind);if(repeat)repeat.next=now+(repeat.kind==='soft'?39:69)}
+    if(repeat&&now>=repeat.next){
+      const held=repeat;
+      action(held.kind);
+      held.count++;
+      const fast=game.width>=20&&held.count>=3;
+      held.next=now+(held.kind==='soft'?39:fast?(game.width>=50?28:46):69);
+    }
     const y=game.p.y;
     game.tick(dt,settings.gear);
     if(y!==game.p.y||game.busy||sparks.length||trail)dirty=true;

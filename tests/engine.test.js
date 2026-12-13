@@ -55,7 +55,7 @@ test('100 局连续落子、随机旋转与存档读取',()=>{
   let seed=21;
   const rand=()=>((seed=seed*16807%2147483647)/2147483647);
   for(let i=0;i<100;i++){
-    let g=new LakeGame(()=>{},null,i%3);
+    let g=new LakeGame(()=>{},null,i%BOARDS.length);
     for(let j=0;j<300&&!g.over;j++){
       for(let k=0;k<8;k++)g.act(['left','right','cw','ccw','soft','star'][Math.floor(rand()*6)]);
       assert(g.fits(g.p));g.act('drop');
@@ -66,15 +66,15 @@ test('100 局连续落子、随机旋转与存档读取',()=>{
   }
 });
 
-test('三种棋盘的生成、底部碰撞、消行、存档',()=>{
-  [[8,14],[10,18],[12,22]].forEach(([w,h],size)=>{
+test('四种棋盘的生成、底部碰撞、消行、存档',()=>{
+  [[8,14],[12,22],[20,36],[50,90]].forEach(([w,h],size)=>{
     const g=new LakeGame(()=>{},null,size);
     assert.equal(g.width,w);assert.equal(g.height,h);
     assert.equal(g.landing(),h-1-Math.max(...g.p.cells.map(c=>c[1])));
     clear(g,3);assert.equal(g.lines,3);
     const b=new LakeGame(()=>{},g.snapshot());
     assert.equal(b.size,size);assert.equal(b.board.length,h);assert.equal(b.board[0].length,w);
-    assert.throws(()=>new LakeGame(()=>{},JSON.stringify({...JSON.parse(g.snapshot()),size:(size+1)%3})));
+    assert.throws(()=>new LakeGame(()=>{},JSON.stringify({...JSON.parse(g.snapshot()),size:BOARDS[(size+1)%BOARDS.length].slot})));
   });
 });
 test('V1.0 存档自动识别为迷你棋盘',()=>{
@@ -114,4 +114,14 @@ test('启示录十级卡帧仍逐格碰撞，移开障碍后不补落',()=>{
     assert.equal(resumed.p.y,2);
     resumed.tick(15,5);assert.equal(resumed.p.y,3);
   }
+});
+
+test('存档编号与菜单顺序独立，旧标准编号保留不用',()=>{
+  assert.deepEqual(BOARDS.map(b=>b.slot),[0,2,3,4]);
+  assert.deepEqual(BOARDS.map(b=>b.name),['迷你','标准','超阶','你确定?']);
+  const old=JSON.parse(new LakeGame().snapshot());
+  assert.equal(old.size,2);
+  old.size=1;
+  old.board=Array.from({length:18},()=>Array(10).fill(0));
+  assert.throws(()=>new LakeGame(()=>{},JSON.stringify(old)),/棋盘规格/);
 });

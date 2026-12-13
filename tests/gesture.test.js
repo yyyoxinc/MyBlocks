@@ -5,7 +5,7 @@ function run(points,cell=20,sensitivity=1){
   return points.flatMap(([x,y,t],i)=>g.sample(x,y,t,i===points.length-1));
 }
 test('不同格宽和灵敏度：左偏、右偏或末段晃动不会换列',()=>{
-  for(const cell of [16,20,25,32,55])for(const setting of [0,1,2])for(const side of [-1,1]){
+  for(const cell of [3,5,10,16,20,25,32,55])for(const setting of [0,1,2])for(const side of [-1,1]){
     for(let drift=0;drift<=50;drift++){
       const v=drift*side;
       assert.deepEqual(run([[.2*v,20,24],[.6*v,60,65],[v,100,108],[-v,114,135]],cell,setting),['drop']);
@@ -48,4 +48,18 @@ test('先按住瞄准再下甩，连续轨迹的末段可以微偏',()=>{
 test('高频横滑不会错过触发点',()=>{
   const samples=Array.from({length:34},(_,i)=>[i+1,0,i*4]);
   assert.deepEqual(run(samples),['right','right']);
+});
+test('大棋盘保留下甩容错，单次横滑可从中心抵达两端并回拖',()=>{
+  for(const [width,cell] of [[50,3],[50,4.7],[50,12],[20,9],[20,19]]){
+    for(const sense of [0,1,2])for(const side of [1,-1]){
+      const g=new BoardSwipe(0,0,0,cell,sense,width);
+      assert.deepEqual(g.sample(side*6,18,20),[]);
+      assert.deepEqual(g.sample(side*42,102,100,true),['drop']);
+      const drag=new BoardSwipe(0,0,0,cell,sense,width);
+      const moves=drag.sample(side*cell*width/2,0,100);
+      assert(moves.length>=width/2);
+      assert(moves.every(m=>m===(side===1?'right':'left')));
+      assert.equal(drag.sample(0,0,180,true).length,moves.length);
+    }
+  }
 });

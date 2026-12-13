@@ -5,11 +5,15 @@ const SENSITIVITY=[
   {name:'高',dead:8,minX:10,cellPart:.58,flick:34}
 ];
 class BoardSwipe{
-  constructor(x,y,t,cell,sensitivity=1){
+  constructor(x,y,t,cell,sensitivity=1,columns=12){
     this.profile=SENSITIVITY[sensitivity];
     this.cell=cell;
     this.threshold=Math.max(this.profile.minX,cell*this.profile.cellPart);
-    this.stride=Math.max(cell,this.threshold);
+    // Keep the initial dead zone even when cells are only a few pixels wide.
+    this.wide=columns>=20;
+    // A swipe across half the board should reach the wall from the spawn point.
+    const half=columns/2;
+    this.stride=this.wide?Math.max(cell*.5,(half*cell-this.threshold)/(half-.5)):Math.max(cell,this.threshold);
     this.origin={x,y,t};
     this.lastSample=t;
     this.pivot=this.origin;
@@ -38,12 +42,18 @@ class BoardSwipe{
         this.mode='down';
       }else if(ax>ay*1.25 && (this.mode==='across'||ax>=this.threshold)){
         this.mode='across';
-        const delta=x-this.origin.x-this.column*this.stride;
-        if(Math.abs(delta)>=this.threshold){
-          const count=1+Math.floor((Math.abs(delta)-this.threshold)/this.stride);
-          this.column+=Math.sign(delta)*count;
-          for(let i=0;i<count;i++)result.push(delta>0?'right':'left');
+        const travel=x-this.origin.x;
+        const delta=travel-this.column*this.stride;
+        let steps=0;
+        if(this.wide){
+          // After the initial threshold, map the drag to the narrow columns, including backtracking.
+          const target=Math.sign(travel)*Math.max(0,1+Math.floor((Math.abs(travel)-this.threshold)/this.stride));
+          steps=target-this.column;
+        }else if(Math.abs(delta)>=this.threshold){
+          steps=Math.sign(delta)*(1+Math.floor((Math.abs(delta)-this.threshold)/this.stride));
         }
+        this.column+=steps;
+        for(let i=0;i<Math.abs(steps);i++)result.push(steps>0?'right':'left');
         if(ax>=dead*.5||result.length)this.pivot={x,y,t};
       }else if(ax<dead*.5 && ay<dead*.5){
         // A pause to aim does not count as part of the downward flick.

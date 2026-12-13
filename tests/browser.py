@@ -39,7 +39,7 @@ def layouts():
     for touch,sets in [(False,[(1920,1080),(1440,900),(1366,768),(1280,960),(1024,768),(900,800),(1024,1024)]),
                        (True,[(390,844),(375,667),(320,568),(360,800),(430,932),(768,1024),(820,1180),(844,390),(667,375),(568,320),(1024,768),(900,800),(915,412)])]:
         t=page(*sets[0],touch)
-        for play in ('menu',0,1,2):
+        for play in ('menu',0,1,2,3):
             if play!='menu':
                 if play:
                     t.keyboard.press('p');t.click('dialog [data-do=home]');t.click('#fresh')
@@ -75,7 +75,7 @@ def desktop():
     assert t.inner_text('#heading')=='已暂停'
     t.click('dialog [data-do=home]');assert t.inner_text('#start')=='继续游戏'
     t.context.set_offline(False);t.reload();t.click('#start')
-    assert t.evaluate('JSON.parse(game.snapshot()).board')==t.evaluate('JSON.parse(localStorage["my-blocks.v1.save.1"]).board')
+    assert t.evaluate('JSON.parse(game.snapshot()).board')==t.evaluate('JSON.parse(localStorage["my-blocks.v1.save.2"]).board')
     assert not t.evaluate('settings.ghost')
     key('r');key('Escape');assert not t.is_visible('dialog')
     key('Escape');assert t.is_visible('dialog'),"Esc should pause"
@@ -88,7 +88,7 @@ def desktop():
         key('Space')
         if t.is_visible('dialog'):break
     assert t.is_visible('dialog') and t.evaluate('slots[1].stats.games')==1
-    assert not t.evaluate('load("save.1")')
+    assert not t.evaluate('load("save.2")')
     t.click('dialog [data-do=home]');t.click('[data-do=records]')
     assert '已完成 1 局' in t.inner_text('#sheet')
     t.close()
@@ -127,7 +127,7 @@ def star():
     print('line animation, star and UI counters OK',flush=True)
 def storage():
     t=page(390,844,True)
-    t.evaluate('localStorage.setItem("my-blocks.v1.save.1","broken")');t.reload()
+    t.evaluate('localStorage.setItem("my-blocks.v1.save.2","broken")');t.reload()
     t.tap('#start');assert t.is_visible('#board')
     t.tap('#pause');t.tap('[data-do=home]')
     t.tap('#fresh');t.tap('dialog [data-do=new]');t.tap('[data-do=cancel]');t.tap('[data-do=back]')
@@ -164,7 +164,7 @@ def presets():
         t.tap(f'[data-gear="{i}"]')
         assert t.text_content('#rate')==['悠闲 · 0.75x','原速 · 1x','快速 · 2.5x','死亡 · 5x','启示录 · 10x'][i-1]
         assert t.get_attribute(f'[data-gear="{i}"]','aria-pressed')=='true'
-    for i,(w,h) in enumerate([(8,14),(10,18),(12,22)]):
+    for i,(w,h) in enumerate([(8,14),(12,22),(20,36),(50,90)]):
         t.tap(f'[data-size="{i}"]')
         assert t.inner_text('#go')=='开始游戏'
         t.tap('#go')
@@ -178,11 +178,11 @@ def presets():
         assert t.evaluate('game.snapshot()')==snap
         t.tap('[data-gear="5"]')
         t.tap('dialog [data-do=home]');t.tap('#fresh')
-    assert t.locator('.boards .hasSave').count()==3
+    assert t.locator('.boards .hasSave').count()==4
     t.tap('[data-do=back]');t.reload()
-    assert t.evaluate('settings.gear===5 && settings.size===2')
+    assert t.evaluate('settings.gear===5 && settings.size===3')
     t.tap('#fresh')
-    for i in [2,0,1]:
+    for i in [3,2,0,1]:
         t.tap(f'[data-size="{i}"]')
         assert t.inner_text('#go')=='继续游戏'
         t.tap('#go');assert t.evaluate('game.size')==i
@@ -193,11 +193,11 @@ def presets():
         t.keyboard.press('Space')
         if t.is_visible('dialog'):break
     t.tap('dialog [data-do=home]');t.tap('[data-do=records]')
-    for i in range(3):
+    for i in range(4):
         t.tap(f'[data-size="{i}"]')
         assert f'已完成 {int(i==1)} 局' in t.inner_text('#record')
     t.close()
-    print('five speeds, default, live switch, three independent saves and records OK',flush=True)
+    print('five speeds, default, live switch, four independent saves and records OK',flush=True)
 
 def migration():
     t=page(1024,768)
@@ -214,6 +214,72 @@ def migration():
     t.close()
     print('V1.0 mini save and score migration OK',flush=True)
 
+def upgrade():
+    t=page(390,844,True)
+    t.evaluate("""()=>{
+      const old=JSON.parse(new LakeGame().snapshot());
+      old.size=2;old.score=275;old.board[21][11]=3;
+      write('save.2',JSON.stringify(old));
+      write('stats.2',JSON.stringify({score:817,games:9}));
+      old.size=1;old.score=138;
+      old.board=Array.from({length:18},()=>Array(10).fill(0));
+      write('save.1',JSON.stringify(old));
+      write('stats.1',JSON.stringify({score:912,games:3}));
+      write('settings',JSON.stringify({size:2,gear:4}));
+    }""")
+    retired=t.evaluate('[load("save.1"),load("stats.1")]')
+    t.reload()
+    assert t.evaluate('settings.size===1 && settings.gear===4 && slots[1].stats.score===817')
+    t.tap('#start')
+    assert t.evaluate('game.width===12 && game.score===275 && game.board[21][11]===3')
+    t.tap('#pause');t.tap('[data-do=home]');t.tap('#fresh')
+    assert t.locator('.hasSave b').all_text_contents()==['标准']
+    t.tap('[data-size="2"]');t.tap('#go');t.tap('[data-act=drop]')
+    assert t.evaluate('slots[2].stats.games===0 && JSON.parse(load("save.3")).size===3')
+    t.evaluate('write("settings",JSON.stringify({size:1}))')
+    t.reload()
+    assert t.evaluate('settings.size===1 && slots[1].stats.score===817')
+    assert retired==t.evaluate('[load("save.1"),load("stats.1")]')
+    t.close()
+    print('V1.3 12×22 save and record retained, retired 10×18 slot untouched',flush=True)
+
+def large():
+    t=page(390,844,True)
+    t.tap('#start')
+    assert t.locator('.boards b').all_text_contents()==['迷你','标准','超阶','你确定?']
+    t.tap('[data-size="3"]');t.tap('#go')
+    for w,h in [(390,844),(568,320)]:
+        t.set_viewport_size(dict(width=w,height=h))
+        r=t.locator('#board').bounding_box()
+        x,y=r['x']+r['width']/2,r['y']+.3*r['height']
+        for side in [-1,1]:
+            t.evaluate("""()=>{
+              game.board.forEach(r=>r.fill(0));
+              game.p={id:5,cells:FORMS[5],x:24,y:5};update();
+            }""")
+            t.mouse.move(x,y);t.mouse.down()
+            t.mouse.move(x+side*(r['width']/2+1),y,steps=6)
+            assert t.evaluate('game.p.x')==(0 if side<0 else 49)
+            t.mouse.move(x+side*(r['width']/2+12),y+100,steps=2);t.mouse.up()
+            assert t.evaluate('game.board[89].indexOf(6)')==(0 if side<0 else 49)
+    t.keyboard.down('ArrowLeft');t.wait_for_function('game.p.x===0');t.keyboard.up('ArrowLeft')
+    t.tap('#pause');t.tap('[data-do=home]');t.tap('#fresh')
+    for w,h in [(320,568),(390,844),(568,320),(667,375),(1280,720)]:
+        t.set_viewport_size(dict(width=w,height=h))
+        assert t.evaluate("""()=>{
+          const s=document.getElementById('sheet');
+          return s.scrollHeight<=s.clientHeight+1 && s.scrollWidth<=s.clientWidth+1 &&
+            [...s.querySelectorAll('.boards button')].every(b=>{
+              const box=b.getBoundingClientRect();
+              return [...b.children].every(el=>{
+                const r=el.getBoundingClientRect();
+                return r.left>=box.left+3 && r.right<=box.right-3
+              })
+            })
+        }"""),(w,h)
+    t.close()
+    print('50-column swipe to both walls, angled drop, hold and saved menu layouts OK',flush=True)
+
 def gestures():
     t=page(390,844,True)
     t.evaluate('''()=>{
@@ -228,7 +294,7 @@ def gestures():
     t.tap('[data-gear="5"]')
     assert t.text_content('#rate')=='启示录 · 10x'
     t.tap('[data-gear="2"]')
-    t.tap('[data-do=back]');t.tap('#start');t.tap('[data-size="2"]');t.tap('#go')
+    t.tap('[data-do=back]');t.tap('#start');t.tap('[data-size="1"]');t.tap('#go')
     r=t.locator('#board').bounding_box()
     x,y=r['x']+r['width']/2,r['y']+r['height']/4
     step=r['width']/12
@@ -265,7 +331,7 @@ def gestures():
 with server() as url,sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=shutil.which('chromium'))
     try:
-        for check in [layouts,desktop,touch,star,storage,fullscreen,presets,migration,gestures]:
+        for check in [layouts,desktop,touch,star,storage,fullscreen,presets,migration,upgrade,large,gestures]:
             if len(sys.argv)==1 or check.__name__ in sys.argv:check()
     finally:
         b.close()

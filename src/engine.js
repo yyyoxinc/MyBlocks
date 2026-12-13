@@ -1,11 +1,14 @@
-// Coordinates are local to the top-left of the piece's bounding box.
+// Persistent slot IDs never change with the menu order. Slot 1 belongs to the retired 10×18.
 const BOARDS=[
-  {name:'迷你',width:8,height:14},
-  {name:'标准',width:10,height:18},
-  {name:'进阶',width:12,height:22}
+  {slot:0,name:'迷你',width:8,height:14},
+  {slot:2,name:'标准',width:12,height:22},
+  {slot:3,name:'超阶',width:20,height:36},
+  {slot:4,name:'你确定?',width:50,height:90}
 ];
+const boardIndex=slot=>BOARDS.findIndex(b=>b.slot===slot);
 const RATES=[.75,1,2.5,5,10];
 const SPEED=[1000,900,800,700,600,500,400,300,200,150];
+// Coordinates are local to the top-left of the piece's bounding box.
 const FORMS=[
   [[0,0],[1,0],[1,1]],                // peach elbow
   [[0,0],[1,0],[2,0]],                // turquoise
@@ -37,7 +40,7 @@ class LakeGame{
   constructor(emit=()=>{},save=null,size=1){
     this.emit=emit;
     const data=save?JSON.parse(save):null;
-    this.size=data?(data.version===1?0:data.size):size;
+    this.size=data?(data.version===1?0:boardIndex(data.size)):size;
     if(!Number.isInteger(this.size)||!BOARDS[this.size])throw Error('棋盘规格无效');
     const {width,height}=BOARDS[this.size];
     this.width=width;this.height=height;
@@ -190,7 +193,7 @@ class LakeGame{
   }
   snapshot(){
     const {board,bag,next,p,score,lines,combo,energy,resets,fall,lock,clearing,delay}=this;
-    return JSON.stringify({version:2,size:this.size,board,bag,next,p,score,lines,combo,energy,resets,fall,lock,clearing,delay});
+    return JSON.stringify({version:2,size:BOARDS[this.size].slot,board,bag,next,p,score,lines,combo,energy,resets,fall,lock,clearing,delay});
   }
   restore(s){
     const bounded=(v,max)=>Number.isInteger(v)&&v>=0&&v<=max;

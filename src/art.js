@@ -174,25 +174,34 @@ const CELL=16;
 let sparks=[],trail=null;
 function paintBoard(g,dt,effects){
   const c=board,{width:W,height:H}=g;
-  c.setTransform(3,0,0,3,0,0);
-  rect(c,0,0,W*16,H*16,'#18132e');
-  // Nearest-neighbor scaling can otherwise drop one-pixel grid lines on small screens.
-  const grid=Math.ceil(c.canvas.width/Math.max(1,c.canvas.clientWidth*devicePixelRatio))/3;
-  for(let i=0;i<W;i++)for(let j=0;j<H;j++){
+  const scale=c.canvas.width/(W*CELL);
+  c.setTransform(scale,0,0,scale,0,0);
+  rect(c,0,0,W*CELL,H*CELL,'#18132e');
+  // Draw each grid line once. Mark every fifth cell on wide boards for easier aiming.
+  const grid=Math.ceil(c.canvas.width/Math.max(1,c.canvas.clientWidth*devicePixelRatio))/scale;
+  const line=i=>W<20?'#37224b':i%5?'#281d3e':'#45305a';
+  for(let i=0;i<W;i++)rect(c,i*CELL,0,grid,H*CELL,line(i));
+  for(let j=0;j<H;j++)rect(c,0,j*CELL,W*CELL,grid,line(j));
+  for(let j=0;j<H;j++)for(let i=0;i<W;i++){
     const x=i*CELL,y=j*CELL;
-    rect(c,x,y,CELL,grid,'#37224b');rect(c,x,y,grid,CELL,'#37224b');
-    rect(c,x,y,.65,.65,'#6a4368');
+    if(W<20)rect(c,x,y,.65,.65,'#6a4368');
     const id=g.board[j][i];
-    if(id)block(c,x,y,id-1);
+    if(!id)continue;
+    if(W<50)block(c,x,y,id-1);
+    else{
+      rect(c,x+1,y+1,14,14,tints[id-1][2]);
+      rect(c,x+1,y+1,14,3,tints[id-1][3]);
+    }
   }
   if(!g.busy){
     const p=g.p,land=g.landing();
     if(settings.ghost && land!==p.y){
       const lit=gesture?.ready;
+      if(W>=20)rect(c,p.x*CELL,p.y*CELL,widthOf(p.cells)*CELL,(land-p.y)*CELL,'#fff4b01a');
       for(const [a,b] of p.cells){
         const x=(a+p.x)*16,y=(b+land)*16;
-        rect(c,x+1,y+1,14,14,lit?'#ffdb688a':'#ffeac831');
-        c.strokeStyle=lit?'#fff7ac':'#ffebb6af';c.lineWidth=Math.max(lit?1.25:.7,grid);c.setLineDash(lit?[]:[2,2]);
+        rect(c,x+1,y+1,14,14,lit?'#ffdb68b0':W>=20?'#ffeac868':'#ffeac831');
+        c.strokeStyle=lit?'#fff7ac':'#ffebb6af';c.lineWidth=Math.max(lit?1.25:.7,grid);c.setLineDash(lit||W>=20?[]:[2,2]);
         c.strokeRect(x+1,y+1,14,14);c.setLineDash([]);
       }
     }

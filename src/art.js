@@ -197,7 +197,6 @@ function paintBoard(g,dt,effects){
     const p=g.p,land=g.landing();
     if(settings.ghost && land!==p.y){
       const lit=gesture?.ready;
-      if(W===50)rect(c,p.x*CELL,p.y*CELL,widthOf(p.cells)*CELL,(land-p.y)*CELL,'#fff4b01a');
       for(const [a,b] of p.cells){
         const x=(a+p.x)*16,y=(b+land)*16;
         rect(c,x+1,y+1,14,14,lit?'#ffdb68b0':W>=20?'#ffeac868':'#ffeac831');

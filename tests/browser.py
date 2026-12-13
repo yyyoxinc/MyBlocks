@@ -299,7 +299,7 @@ def guides():
             return [draw(false,false),draw(true,false),draw(true,true)];
         }""",size)
         off,on,ready=pixels
-        assert (off[0]!=on[0])==(width==50), (width,pixels)
+        assert off[0]==on[0], (width,pixels)
         assert on[0]==ready[0] and off[2]==on[2]==ready[2]
         assert len({off[1],on[1],ready[1]})==3, (width,pixels)
     t.close()

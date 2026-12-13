@@ -194,12 +194,17 @@ button,.score span,.details span,.next span,.keys,.score b,.details b,h2{ -webki
 }
 .boards .hasSave span:before{content:"";display:block;position:absolute;top:.68em;right:.66em;width:.36em;height:.36em;background:#88ffcd;box-shadow:0 0 0 2px #18132e}
 
-/* V1.2 touch and speed settings */
-#rate.death{color:#ff737c;text-shadow:0 var(--px) #7b1934}
-#speeds button[data-gear="5"]{color:#ff9096}
-#speeds button[data-gear="5"].gold{color:#fff8ce;text-shadow:0 var(--px) #891131}
-#speeds button[data-gear="5"].gold:before{background:#ffac7d}
-#speeds button[data-gear="5"].gold:after{background:linear-gradient(#ff8175 0 var(--px),#ec4a57 var(--px),#c22e4c 70%,#a91b43 70%)}
+/* Touch and speed settings */
+#rate{display:inline-grid;grid-template-columns:3em 1em 2.6em;text-align:center;white-space:nowrap}
+#rate b:first-child{text-align:right}
+#rate b:last-child{text-align:left}
+#rate[data-tier="4"],#speeds [data-gear="4"]{color:#ff848b;text-shadow:0 var(--px) #7b1934}
+#rate[data-tier="5"],#speeds [data-gear="5"]{color:#f0a0ff;text-shadow:0 var(--px) #611b78}
+#speeds [data-gear="4"].gold{--rim-color:#ffac7d;--top:#ff8175;--face:#ec4a57;--base:#a91b43}
+#speeds [data-gear="5"].gold{--rim-color:#ffbafa;--top:#eb97ff;--face:#ae3fd0;--base:#692089}
+#speeds :is([data-gear="4"],[data-gear="5"]).gold{color:#fff8ce;text-shadow:0 var(--px) var(--base)}
+#speeds :is([data-gear="4"],[data-gear="5"]).gold:before{background:var(--rim-color)}
+#speeds :is([data-gear="4"],[data-gear="5"]).gold:after{background:linear-gradient(var(--top) 0 var(--px),var(--face) var(--px) 70%,var(--base) 70%)}
 #sensitivity{display:grid;grid-template-columns:repeat(3,1fr);gap:.4em;margin-bottom:.7em}
 #sensitivity button{margin:0;min-height:2.1em}
 .noHaptics{color:#d6b8d4;font-size:.77em;margin:.7em auto}

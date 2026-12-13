@@ -182,15 +182,17 @@ function showSize(i){
       (save?'继续游戏':'开始游戏')+'</button>'+(save?btn('new','重新开始'):'');
   }
 }
+const speedNames=['悠闲','原速','快速','死亡','启示录'];
 function speedPicker(){
   return '<div class="speedLabel">下落速度 <span id="rate" aria-live="polite"></span></div>'+
     '<div id="speeds" role="group" aria-label="下落速度">'+RATES.map((v,i)=>
-      '<button data-gear="'+(i+1)+'" aria-label="'+(i+1)+'档，'+v+' 倍速">'+(i+1)+'</button>').join('')+'</div>';
+      '<button data-gear="'+(i+1)+'" aria-label="'+(i+1)+'档，'+speedNames[i]+' '+v+' 倍速">'+(i+1)+'</button>').join('')+'</div>';
 }
 function showSpeed(){
   const gear=settings.gear;
-  $('rate').textContent=gear===5?'死亡 5x':['悠闲','原速','轻快','快速'][gear-1]+' · '+RATES[gear-1]+'×';
-  $('rate').classList.toggle('death',gear===5);
+  const rate=$('rate');
+  rate.innerHTML='<b>'+speedNames[gear-1]+'</b> · <b>'+RATES[gear-1]+'x</b>';
+  rate.dataset.tier=gear;
   $('speeds').querySelectorAll('button').forEach(b=>{
     const active=+b.dataset.gear===gear;
     b.classList.toggle('gold',active);

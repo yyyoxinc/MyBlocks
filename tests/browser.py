@@ -162,6 +162,7 @@ def presets():
     assert t.get_attribute('[data-gear="2"]','aria-pressed')=='true'
     for i in range(1,6):
         t.tap(f'[data-gear="{i}"]')
+        assert t.text_content('#rate')==['悠闲 · 0.75x','原速 · 1x','快速 · 2.5x','死亡 · 5x','启示录 · 10x'][i-1]
         assert t.get_attribute(f'[data-gear="{i}"]','aria-pressed')=='true'
     for i,(w,h) in enumerate([(8,14),(10,18),(12,22)]):
         t.tap(f'[data-size="{i}"]')
@@ -170,6 +171,8 @@ def presets():
         assert t.evaluate('[game.width,game.height]')==[w,h]
         t.tap('[data-act=drop]');t.tap('#pause')
         assert t.get_attribute('[data-gear="5"]','aria-pressed')=='true'
+        assert t.text_content('#rate')=='启示录 · 10x'
+        t.keyboard.press('4');assert t.text_content('#rate')=='死亡 · 5x'
         snap=t.evaluate('game.snapshot()')
         t.keyboard.press('1');assert t.evaluate('settings.gear')==1
         assert t.evaluate('game.snapshot()')==snap
@@ -223,7 +226,7 @@ def gestures():
         t.tap(f'[data-sense="{i}"]')
         assert t.evaluate('settings.sensitivity')==i
     t.tap('[data-gear="5"]')
-    assert t.inner_text('#rate')=='死亡 5x'
+    assert t.text_content('#rate')=='启示录 · 10x'
     t.tap('[data-gear="2"]')
     t.tap('[data-do=back]');t.tap('#start');t.tap('[data-size="2"]');t.tap('#go')
     r=t.locator('#board').bounding_box()
@@ -257,7 +260,7 @@ def gestures():
     t.reload()
     assert t.evaluate('!settings.haptics && settings.sensitivity===0')
     t.close()
-    print('swipe positions, action cancellation, 5x label, preferences and haptic calls OK',flush=True)
+    print('swipe positions, action cancellation, 10x label, preferences and haptic calls OK',flush=True)
 
 with server() as url,sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=shutil.which('chromium'))

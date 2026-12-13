@@ -280,6 +280,31 @@ def large():
     t.close()
     print('50-column swipe to both walls, angled drop, hold and saved menu layouts OK',flush=True)
 
+def guides():
+    t=page(390,844,True)
+    for size,width in enumerate([8,12,20,50]):
+        pixels=t.evaluate("""size=>{
+            choice=size;
+            start(true);
+            const x=Math.floor(game.width/2);
+            game.p={id:5,cells:FORMS[5],x,y:1};
+            const cell=board.canvas.width/game.width;
+            const sample=(col,row)=>board.getImageData((col+.5)*cell,(row+.5)*cell,1,1).data.join(',');
+            const draw=(enabled,ready)=>{
+                settings.ghost=enabled;
+                gesture=ready?{ready:true}:null;
+                paintBoard(game,0,false);
+                return [sample(x,5),sample(x,game.height-1),sample(x-1,5)];
+            };
+            return [draw(false,false),draw(true,false),draw(true,true)];
+        }""",size)
+        off,on,ready=pixels
+        assert (off[0]!=on[0])==(width==50), (width,pixels)
+        assert on[0]==ready[0] and off[2]==on[2]==ready[2]
+        assert len({off[1],on[1],ready[1]})==3, (width,pixels)
+    t.close()
+    print('guide bands, landing ghost toggle and swipe highlight on four boards OK',flush=True)
+
 def gestures():
     t=page(390,844,True)
     t.evaluate('''()=>{
@@ -331,7 +356,7 @@ def gestures():
 with server() as url,sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=shutil.which('chromium'))
     try:
-        for check in [layouts,desktop,touch,star,storage,fullscreen,presets,migration,upgrade,large,gestures]:
+        for check in [layouts,desktop,touch,star,storage,fullscreen,presets,migration,upgrade,large,guides,gestures]:
             if len(sys.argv)==1 or check.__name__ in sys.argv:check()
     finally:
         b.close()

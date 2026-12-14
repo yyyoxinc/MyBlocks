@@ -1,6 +1,5 @@
 const modal=$('modal');
-const carryStacks=trialVersion==='1.82';
-const storagePrefix='my-blocks.v'+trialVersion+'.';
+const storagePrefix='my-blocks.v1.';
 let memory={},offlineStorage=false;
 function load(key){
   if(offlineStorage)return memory[key];
@@ -15,6 +14,19 @@ function write(key,value){
 function readObject(key){
   try{return JSON.parse(load(key))||{}}catch{return {}}
 }
+// A player who only tried V1.82 can keep playing at the official address.
+// Never mix two profiles or alter any of the separately hosted trials.
+function adoptTrialProfile(){
+  const keys=['settings'];
+  for(const prefix of ['','fun.'])for(const name of ['stats','save'])for(const {slot} of BOARDS)
+    keys.push(prefix+name+(slot?'.'+slot:''));
+  if(keys.some(k=>load(k)!==null)||offlineStorage)return;
+  try{
+    const profile=keys.map(k=>[k,localStorage.getItem('my-blocks.v1.82.'+k)]);
+    for(const [key,value] of profile)if(value!==null)write(key,value);
+  }catch{offlineStorage=true}
+}
+adoptTrialProfile();
 const canVibrate=typeof navigator.vibrate==='function' && navigator.maxTouchPoints>0;
 const settings={range:true,sensitivity:1,haptics:true,music:true,fx:true,muted:false,ghost:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,...readObject('settings')};
 settings.rightBoard=settings.rightBoard===true;
@@ -39,7 +51,7 @@ function selectMode(m){
   mode=m;slots=allSlots[m];
 }
 function makeGame(emit,save,size){
-  return mode==='fun'?new FunGame(emit,save,size,carryStacks):new LakeGame(emit,save,size);
+  return mode==='fun'?new FunGame(emit,save,size):new LakeGame(emit,save,size);
 }
 if(!Number.isInteger(settings.gear)||!RATES[settings.gear-1])settings.gear=2;
 // Keep the stored preference compatible with older builds, even after a rollback.
@@ -280,7 +292,7 @@ function showSensitivity(){
 function modePicker(){
   return title('选择模式')+['classic','fun'].map(m=>
     '<button class="modeCard" data-mode="'+m+'"><canvas width="64" height="48" aria-hidden="true"></canvas>'+
-    '<span><b>'+modeNames[m]+'模式</b><small>'+(m==='fun'?'特殊方块 · '+(carryStacks?'连带坍塌':'相邻坍塌'):'星光补位 · 经典消行')+'</small></span>'+
+    '<span><b>'+modeNames[m]+'模式</b><small>'+(m==='fun'?'特殊方块 · 连带坍塌':'星光补位 · 经典消行')+'</small></span>'+
     '<i>'+svg('play')+'</i></button>').join('')+
     btn('guide','奇趣方块图鉴')+btn('back','返回');
 }
@@ -314,8 +326,7 @@ function sheet(id){
         '<p>已暂停。点选技能或按 1 至 4，替换手中的方块。取消可保留能量。</p>'+btn('back','取消');break;
     case 'guide':
       html=title('奇趣方块图鉴')+skillCards(choice,false)+
-        '<p>首枚特殊方块排第 7。炸弹和雷电只影响被清方格的上下左右。'+
-        (carryStacks?'正上方连续堆叠的方格也会下落。':'')+'连锁最高 5 倍。</p>'+
+        '<p>首枚特殊方块排第 7。炸弹和雷电让被清方格上下左右的邻格，以及邻格正上方连续堆叠的方格下落。连锁最高 5 倍。</p>'+
         '<p>激光清行只计格分，扫空也让上方坍塌。满星点星星或按 X 选技能，技能不充能。主动激光用后需再用 4 次其他技能。</p>'+btn('back','返回');break;
     case 'setup':
       html=title(modeNames[mode]+' · 选择棋盘')+sizePicker()+speedPicker()+

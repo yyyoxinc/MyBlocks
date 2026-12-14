@@ -17,7 +17,7 @@ function rollPower(previous,streak,random=Math.random()){
 }
 
 class FunGame extends funBase.LakeGame{
-  constructor(emit,save,size,carryStacks=false){
+  constructor(emit,save,size,carryStacks=true){
     super(emit,save,size);
     this.carryStacks=carryStacks;
   }
@@ -214,6 +214,13 @@ class FunGame extends funBase.LakeGame{
       laserWait:this.laserWait,falling:this.falling};
   }
   restore(s){
+    // V1.8 selected every cell. Finish an already resolved impact with that
+    // selection, then use the local rules on all new impacts.
+    if(s.version===3){
+      const inCollapse=s.phase==='gravity'||(s.power&&s.power!=='repair'&&s.clearing?.length);
+      const falling=inCollapse?s.board.flat().flatMap((cell,i)=>cell?[i]:[]):[];
+      s={...s,version:4,falling,laserWait:s.fromSkill&&s.power==='laser'?laserCooldown:0};
+    }
     const valid=k=>k===null||powers.includes(k);
     const within=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max;
     if(s.version!==4||!within(s.laserWait,laserCooldown)||
@@ -228,7 +235,7 @@ class FunGame extends funBase.LakeGame{
        (s.phase&&!s.power)||(s.phase==='gravity'&&s.power==='repair'))throw Error('奇趣存档无效');
     for(const k of ['power','nextPower','fromSkill','progress','target','streak','lastPower','chain','phase'])this[k]=s[k];
     super.restore({...s,version:2});
-    if((s.phase==='gravity'&&!s.falling.length)||
+    if((s.phase==='gravity'&&!s.falling.length&&this.board.some(row=>row.some(Boolean)))||
        (s.falling.length&&(!s.power||s.power==='repair'||(s.phase!=='gravity'&&!this.clearing.length)))||
        new Set(s.falling).size!==s.falling.length||
        !s.falling.every(pos=>within(pos,this.width*this.height-1)&&this.board[Math.floor(pos/this.width)][pos%this.width]))

@@ -2,9 +2,8 @@
 from playwright.sync_api import sync_playwright
 import functools, http.server, threading, pathlib, shutil, contextlib, sys, os
 root=pathlib.Path(__file__).resolve().parents[1]
-version=os.environ.get('TRIAL_VERSION',(root/'VERSION').read_text().strip())
-assert version in ('1.81','1.82')
-dist=root/'dist'/('v'+version)
+version=(root/'VERSION').read_text().strip()
+dist=root/'dist'/os.environ.get('GAME_BUILD','')
 class Handler(http.server.SimpleHTTPRequestHandler):
     def log_message(self,*a):pass
 
@@ -69,10 +68,10 @@ def layouts(mode="classic"):
 def fun_layouts():
     layouts('fun')
 
-def trial_rules():
+def local_gravity():
     t=page(390,844,True)
-    assert t.evaluate('trialVersion')==version
-    assert t.evaluate('storagePrefix')=='my-blocks.v'+version+'.'
+    assert 'V'+version in t.title()
+    assert t.evaluate('storagePrefix')=='my-blocks.v1.'
     t.tap('#start');t.tap('[data-mode=fun]');t.tap('#go')
     t.evaluate("""()=>{
       game.energy=game.capacity;
@@ -86,7 +85,7 @@ def trial_rules():
     }""")
     t.reload();t.tap('#start');t.wait_for_function('!game.busy')
     upper=t.evaluate('[game.board[8][4],game.board[10][4],game.board.at(-2)[4],game.board.at(-1)[4]]')
-    assert upper==([7,1,0,2] if version=='1.81' else [7,0,1,2]),upper
+    assert upper==[7,0,1,2],upper
     t.close()
     print(version,'lightning, fall selection and resume OK',flush=True)
 
@@ -558,7 +557,7 @@ def gestures():
 with server() as url,sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=shutil.which('chromium'))
     try:
-        for check in [layouts,fun_layouts,trial_rules,fun_mode,eight_slots,fun_panels,switch_layout,desktop,touch,star,storage,fullscreen,presets,migration,upgrade,large,guides,gestures]:
+        for check in [layouts,fun_layouts,local_gravity,fun_mode,eight_slots,fun_panels,switch_layout,desktop,touch,star,storage,fullscreen,presets,migration,upgrade,large,guides,gestures]:
             if len(sys.argv)==1 or check.__name__ in sys.argv:check()
     finally:
         b.close()

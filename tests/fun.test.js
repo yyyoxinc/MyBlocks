@@ -316,3 +316,32 @@ test('reject damaged fall selections and out-of-range laser counters',()=>{
     assert.throws(()=>new FunGame(undefined,JSON.stringify({...good,...change})));
   }
 });
+test('V1.8 in-flight collapses keep their original scope for one move, then use 1.82',()=>{
+  const g=cascade(true,[]);
+  g.tick(strikeTime);
+  const old=JSON.parse(g.snapshot());
+  old.version=3;delete old.falling;delete old.laserWait;
+  const resumed=new FunGame(undefined,JSON.stringify(old));
+  assert.equal(resumed.falling.length,old.board.flat().filter(Boolean).length);
+  finish(resumed);
+  assert.equal(resumed.laserWait,4);
+  assert.equal(resumed.lines,2);
+  assert.equal(resumed.energy,0);
+  assert.equal(resumed.carryStacks,true);
+  equip(resumed,'bolt',3);
+  resumed.board[8][3]=1;resumed.board[8][4]=2;resumed.board[7][4]=5;resumed.board[4][1]=6;
+  land(resumed);finish(resumed);
+  assert.deepEqual([resumed.board.at(-1)[4],resumed.board.at(-2)[4],resumed.board[4][1]],[2,5,6]);
+});
+test('V1.8 empty gravity frame reaches the next normal piece after migration',()=>{
+  const g=new FunGame();
+  equip(g,'bomb',1);
+  land(g);
+  const s={...JSON.parse(g.snapshot()),version:3,phase:'gravity',delay:0};
+  delete s.laserWait;delete s.falling;
+  const restored=new FunGame(undefined,JSON.stringify(s));
+  restored.tick(16);
+  assert.equal(restored.power,null);
+  assert.equal(restored.laserWait,0);
+  assert.equal(restored.lines,0);
+});

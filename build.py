@@ -1,19 +1,28 @@
-"""Bundle all local assets as a single, offline-ready HTML file with no network calls."""
-import argparse, base64
+"""Build a self-contained game. A named subdirectory keeps test builds separate."""
+import argparse
+import base64
 from pathlib import Path
+
 root=Path(__file__).resolve().parent
-def read(name):return (root/name).read_text(encoding="utf-8")
-parser=argparse.ArgumentParser(description=__doc__)
-parser.add_argument('version',nargs='?',choices=['1.81','1.82'],default=read('VERSION').strip())
-version=parser.parse_args().version
+def read(name):
+    return (root/name).read_text(encoding="utf-8")
 def data(name):
     return base64.b64encode((root/name).read_bytes()).decode('ascii')
-html=read('src/index.html').replace('{{version}}',version)
-html=html.replace('{{rule}}','相邻坍塌' if version=='1.81' else '连带坍塌')
-html=html.replace('/*styles*/',read('src/style.css'))
-html=html.replace('/*scripts*/','\n'.join(read('src/'+f+'.js') for f in ['engine','fun','gesture','art','effects','music','app']))
-html=html.replace('LAKE_DATA',data('assets/lake.png')).replace('FONT_DATA',data('assets/pixel.woff2'))
-html=html.replace('FONT_LICENSE',read('assets/OFL.txt'))
-out=root/'dist'/('v'+version)
-out.mkdir(parents=True,exist_ok=True)
-(out/'index.html').write_text(html,encoding='utf-8')
+
+def build(out):
+    version=read('VERSION').strip()
+    html=read('src/index.html').replace('{{version}}',version)
+    html=html.replace('{{rule}}','连带坍塌')
+    html=html.replace('/*styles*/',read('src/style.css'))
+    scripts=['engine','fun','gesture','art','effects','music','app']
+    html=html.replace('/*scripts*/','\n'.join(read('src/'+f+'.js') for f in scripts))
+    html=html.replace('LAKE_DATA',data('assets/lake.png')).replace('FONT_DATA',data('assets/pixel.woff2'))
+    html=html.replace('FONT_LICENSE',read('assets/OFL.txt'))
+    out.mkdir(parents=True,exist_ok=True)
+    (out/'index.html').write_text(html,encoding='utf-8')
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--preview',action='store_true',help='Write the test build to dist/preview')
+    args=parser.parse_args()
+    build(root/'dist'/('preview' if args.preview else ''))

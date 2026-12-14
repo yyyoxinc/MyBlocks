@@ -45,9 +45,9 @@ test('first preview on piece six, then board-dependent intervals without consumi
     }
   }
 });
-test('power weights are 40/30/20/10, with no third consecutive repeat',()=>{
+test('power weights are 50/38/2/10, with no third consecutive repeat',()=>{
   const picks=Array.from({length:100},(_,i)=>rollPower(null,0,(i+.5)/100));
-  assert.deepEqual(powers.map(p=>picks.filter(k=>p===k).length),[40,30,20,10]);
+  assert.deepEqual(powers.map(p=>picks.filter(k=>p===k).length),[50,38,2,10]);
   for(const kind of powers)for(let i=0;i<100;i++)assert.notEqual(rollPower(kind,2,i/100),kind);
 });
 test('charge goals, normal clears, skill replacement and double activation guard',()=>{
@@ -91,7 +91,7 @@ test('bomb and bolt previews match every affected cell at walls and center',()=>
     assert.equal(g.score,5*a.w*(kind==='bomb'?r:6));
   }
 });
-test('laser removes its entire row and shifts higher blocks without line or energy credit',()=>{
+test('laser removes its entire row and releases higher blocks without line or energy credit',()=>{
   const g=new FunGame();
   equip(g,'laser',0);
   g.board.at(-1)[0]=1;
@@ -99,7 +99,7 @@ test('laser removes its entire row and shifts higher blocks without line or ener
   g.board.at(-4)[1]=3;
   assert.deepEqual(g.area(),{x:0,y:g.height-2,w:g.width,h:1});
   land(g);g.tick(strikeTime);
-  assert.equal(g.board.at(-3)[1],3);
+  assert.equal(g.board.at(-4)[1],3);
   finish(g);
   assert.equal(g.board.at(-1)[1],3);
   assert.deepEqual([g.energy,g.lines,g.score],[0,0,55]);
@@ -127,11 +127,12 @@ test('repair with no holes leaves a single cell, including a possible line clear
 });
 function cascade(active,events){
   const g=new FunGame((name,e)=>{if(name==='clear')events.push(e)},null,0);
-  equip(g,'laser',1,active);
+  equip(g,'laser',g.width-1,active);
+  // Empty scan row. The two loose cells above fill the two holes in separate waves.
   g.board.at(-1).fill(1,1);
-  g.board.at(-2)[0]=1;
-  g.board.at(-4).fill(1);g.board.at(-4)[1]=0;
-  g.board.at(-8)[1]=1;
+  g.board.at(-2).fill(1,1);
+  g.board.at(-4)[0]=1;
+  g.board.at(-5)[0]=1;
   land(g);
   return g;
 }
@@ -197,4 +198,121 @@ test('ordinary row flash also keeps remaining time over repeated restores in fun
   }
   assert.equal(g.lines,1);
   assert.ok(!g.busy);
+});
+
+test('bomb only marks four-neighbors of real hits, not the empty area or diagonals',()=>{
+  for(const carry of [false,true]){
+    const g=new FunGame(undefined,null,0,carry);
+    equip(g,'bomb',3);
+    g.board[8][3]=1;            // actual hit below landing
+    g.board[6][4]=1;            // second hit on top edge
+    g.board[9][3]=2;            // below first hit
+    g.board[5][4]=3;            // above second hit
+    g.board[6][5]=4;            // to right of second hit
+    g.board[6][1]=5;            // near an empty part of the area
+    g.board[9][2]=6;            // diagonal only
+    g.board[11][4]=7;           // doesn't activate when a falling cell touches it
+    land(g);finish(g);
+    assert.equal(g.score,10);
+    assert.equal(g.board.at(-1)[3],2);
+    assert.equal(g.board[10][4],3);
+    assert.equal(g.board.at(-1)[5],4);
+    assert.deepEqual([g.board[6][1],g.board[9][2],g.board[11][4]],[5,6,7]);
+  }
+});
+test('empty bomb cannot start gravity and a wall cannot wrap onto the opposite edge',()=>{
+  for(const carry of [false,true]){
+    const g=new FunGame(undefined,null,0,carry);
+    equip(g,'bomb',0);g.board.at(-2)[2]=4;
+    land(g);finish(g);
+    assert.equal(g.board.at(-2)[2],4);
+    equip(g,'bolt',0);g.board[6][0]=1;g.board[6][7]=2;
+    land(g);finish(g);
+    assert.equal(g.board[6][7],2);
+  }
+});
+test('a lightning strike pulls both sides, carrying only continuous stacks in 1.82',()=>{
+  for(const carry of [false,true])for(let size=0;size<4;size++){
+    let g=new FunGame(undefined,null,size,carry);
+    const x=Math.floor(g.width/2),y=g.height-5;
+    equip(g,'bolt',x);
+    const a=g.area(),left=a.x-1,right=a.x+a.w;
+    g.board[y].fill(1,a.x,right);
+    g.board[y][left]=2;g.board[y][right]=3;
+    for(let j=5;j<y;j++)g.board[j][left]=4;
+    g.board[3][left]=5;g.board[y-2][left-1]=6;
+    g.board[y+1][right+1]=7;
+    land(g);g.tick(strikeTime);g.tick(1);
+    g=new FunGame(undefined,g.snapshot(),size,carry);
+    finish(g);
+    assert.equal(g.board.at(-1)[left],2);
+    assert.equal(g.board.at(-1)[right],3);
+    assert.equal(g.board[5][left],carry?0:4);
+    assert.equal(g.board.at(-2)[left],carry?4:0);
+    assert.deepEqual([g.board[3][left],g.board[y-2][left-1],g.board[y+1][right+1]],[5,6,7]);
+  }
+});
+test('a laser releases all cells above even on a miss, but never the unsupported cells below',()=>{
+  for(const carry of [false,true])for(const hit of [false,true]){
+    const g=new FunGame(undefined,null,0,carry);
+    equip(g,'laser',3);
+    g.board[8][3]=1;
+    if(hit)g.board[7][2]=7;
+    g.board[1][0]=2;g.board[4][0]=3;
+    g.board[5][7]=4;g.board[10][7]=5;g.board[9][2]=6;
+    land(g);assert.equal(g.p.y,7);
+    finish(g);
+    assert.deepEqual([g.board[8][3],g.board[10][7],g.board[9][2]],[1,5,6]);
+    assert.deepEqual([g.board.at(-1)[0],g.board.at(-2)[0],g.board[9][7]],[3,2,4]);
+    assert.deepEqual([g.score,g.lines,g.energy],[hit?5:0,0,0]);
+  }
+});
+test('an ordinary row clear compresses stationary cells once without reactivating them',()=>{
+  for(const carry of [false,true]){
+    const g=new FunGame(undefined,null,0,carry);
+    equip(g,'laser',1);
+    g.board.at(-1).fill(1,1);
+    g.board.at(-7)[1]=2; // supports the laser over an empty row
+    g.board.at(-4)[7]=3; // outside the laser zone, floating
+    g.board.at(-10)[0]=4;
+    land(g);finish(g);
+    assert.deepEqual([g.lines,g.score,g.energy],[1,100,1]);
+    assert.deepEqual([g.board.at(-6)[1],g.board.at(-3)[7]],[2,3]);
+  }
+});
+test('four successful other casts unlock the laser, random pieces and rejected casts do not count',()=>{
+  let g=new FunGame();
+  g.energy=g.capacity;
+  assert.ok(g.cast('laser'));land(g);finish(g);
+  assert.equal(g.laserWait,4);
+  for(const p of powers){
+    equip(g,p,0);land(g);finish(g);
+    assert.equal(g.laserWait,4);
+  }
+  for(let remaining=4;remaining>0;remaining--){
+    g.energy=g.capacity;
+    const before=g.snapshot();
+    assert.equal(g.cast('laser'),false);
+    assert.equal(g.cast('invalid'),false);
+    assert.equal(g.snapshot(),before);
+    assert.ok(g.cast('bomb'));
+    g=new FunGame(undefined,g.snapshot());
+    assert.equal(g.laserWait,remaining-1);
+    land(g);finish(g);
+    assert.equal(g.laserWait,remaining-1);
+  }
+  g.energy=g.capacity;
+  assert.ok(g.cast('laser'));
+  assert.equal(g.laserWait,4);
+  assert.equal(new FunGame().laserWait,0);
+});
+test('reject damaged fall selections and out-of-range laser counters',()=>{
+  const g=cascade(true,[]);
+  g.tick(strikeTime);
+  const good=JSON.parse(g.snapshot());
+  assert.equal(good.phase,'gravity');
+  for(const change of [{laserWait:-1},{laserWait:5},{laserWait:0},{falling:[]},{falling:[0]},
+                      {falling:[112]},{falling:[good.falling[0],good.falling[0]]}]){
+    assert.throws(()=>new FunGame(undefined,JSON.stringify({...good,...change})));
+  }
 });

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#241638">
-<title>我的方块 · My Blocks</title>
+<title>我的方块 · V{{version}} {{rule}}</title>
 <link rel="icon" href="data:,">
 <style>/*styles*/</style>
 </head>
@@ -25,7 +25,7 @@
     </div>
     <button class="small" data-do="setup" id="fresh" hidden>切换模式 / 棋盘</button>
   </div>
-  <small>V1.8</small>
+  <small>V{{version}} · {{rule}}</small>
 </main>
 <section id="game" hidden aria-label="无尽模式">
   <div class="stats">
@@ -75,6 +75,7 @@
 <div id="toast" role="status" hidden></div>
 <script>
 'use strict';
+const trialVersion='{{version}}';
 /*scripts*/
 </script>
 <!-- FONT_LICENSE -->

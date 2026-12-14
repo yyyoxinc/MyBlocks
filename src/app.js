@@ -1,5 +1,6 @@
 const modal=$('modal');
-const storagePrefix='my-blocks.v1.';
+const carryStacks=trialVersion==='1.82';
+const storagePrefix='my-blocks.v'+trialVersion+'.';
 let memory={},offlineStorage=false;
 function load(key){
   if(offlineStorage)return memory[key];
@@ -38,8 +39,7 @@ function selectMode(m){
   mode=m;slots=allSlots[m];
 }
 function makeGame(emit,save,size){
-  const Game=mode==='fun'?FunGame:LakeGame;
-  return new Game(emit,save,size);
+  return mode==='fun'?new FunGame(emit,save,size,carryStacks):new LakeGame(emit,save,size);
 }
 if(!Number.isInteger(settings.gear)||!RATES[settings.gear-1])settings.gear=2;
 // Keep the stored preference compatible with older builds, even after a rollback.
@@ -280,7 +280,7 @@ function showSensitivity(){
 function modePicker(){
   return title('选择模式')+['classic','fun'].map(m=>
     '<button class="modeCard" data-mode="'+m+'"><canvas width="64" height="48" aria-hidden="true"></canvas>'+
-    '<span><b>'+modeNames[m]+'模式</b><small>'+(m==='fun'?'特殊方块 · 重力连锁':'星光补位 · 经典消行')+'</small></span>'+
+    '<span><b>'+modeNames[m]+'模式</b><small>'+(m==='fun'?'特殊方块 · '+(carryStacks?'连带坍塌':'相邻坍塌'):'星光补位 · 经典消行')+'</small></span>'+
     '<i>'+svg('play')+'</i></button>').join('')+
     btn('guide','奇趣方块图鉴')+btn('back','返回');
 }
@@ -290,11 +290,13 @@ function modeTabs(){
 }
 function skillCards(size,choose){
   const {radius,columns,repairs}=powerRules[size],side=radius*2+1;
-  const desc=choose?['炸开 '+side+'×'+side,'向下清 '+columns+' 列','清除所在行','补至多 '+repairs+' 格']:
-    ['清理周围方块','清理下方竖列','清除所在行','填补底部空洞'];
+  const wait=choose?game.laserWait:0;
+  const desc=choose?['炸开 '+side+'×'+side,'向下清 '+columns+' 列','清行，上方坍塌','补至多 '+repairs+' 格']:
+    ['清理周围方块','清理下方竖列','清行，上方坍塌','填补底部空洞'];
+  if(wait)desc[2]='再用其他技能 '+wait+' 次';
   const tag=choose?'button':'div';
   return '<div class="powers">'+powers.map((kind,i)=>
-    '<'+tag+' class="powerCard" data-power="'+kind+'" style="--accent:'+powerColors[kind]+'">'+
+    '<'+tag+(wait&&kind==='laser'?' disabled':'')+' class="powerCard" data-power="'+kind+'" style="--accent:'+powerColors[kind]+'">'+
     (choose?'<kbd>'+(i+1)+'</kbd>':'')+'<canvas width="48" height="48" aria-hidden="true"></canvas><b>'+powerNames[kind]+'</b><span>'+desc[i]+'</span></'+tag+'>').join('')+'</div>';
 }
 function sheet(id){
@@ -312,8 +314,9 @@ function sheet(id){
         '<p>已暂停。点选技能或按 1 至 4，替换手中的方块。取消可保留能量。</p>'+btn('back','取消');break;
     case 'guide':
       html=title('奇趣方块图鉴')+skillCards(choice,false)+
-        '<p>前 6 枚普通方块后出现特殊方块，之后看紫条。落地自动生效，不能储存。炸弹、雷电、激光会让悬空方块下落，连锁最高 5 倍。</p>'+
-        '<p>消行点亮星星。能量满时点星星或按 X，暂停选择技能。技能消行不充能。激光直接清掉的一行只计格分。</p>'+btn('back','返回');break;
+        '<p>首枚特殊方块排第 7。炸弹和雷电只影响被清方格的上下左右。'+
+        (carryStacks?'正上方连续堆叠的方格也会下落。':'')+'连锁最高 5 倍。</p>'+
+        '<p>激光清行只计格分，扫空也让上方坍塌。满星点星星或按 X 选技能，技能不充能。主动激光用后需再用 4 次其他技能。</p>'+btn('back','返回');break;
     case 'setup':
       html=title(modeNames[mode]+' · 选择棋盘')+sizePicker()+speedPicker()+
         '<div id="launch"></div>'+btn('back','返回');break;
@@ -465,7 +468,7 @@ document.addEventListener('keydown',e=>{
     }
     if((k==='ArrowLeft'||k==='ArrowRight')&&e.target.matches('[data-size],[data-gear],[data-sense],[data-power],[data-records]')){
       e.preventDefault();
-      const group=[...e.target.parentElement.children];
+      const group=[...e.target.parentElement.children].filter(b=>!b.disabled);
       group[(group.indexOf(e.target)+(k==='ArrowLeft'?-1:1)+group.length)%group.length].click();
       return;
     }

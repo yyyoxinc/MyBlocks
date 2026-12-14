@@ -1,13 +1,16 @@
 """Run after build.py. The local server only serves the offline distribution."""
 from playwright.sync_api import sync_playwright
-import functools, http.server, threading, pathlib, shutil, contextlib, sys
+import functools, http.server, threading, pathlib, shutil, contextlib, sys, os
 root=pathlib.Path(__file__).resolve().parents[1]
+version=os.environ.get('TRIAL_VERSION',(root/'VERSION').read_text().strip())
+assert version in ('1.81','1.82')
+dist=root/'dist'/('v'+version)
 class Handler(http.server.SimpleHTTPRequestHandler):
     def log_message(self,*a):pass
 
 @contextlib.contextmanager
 def server():
-    factory=functools.partial(Handler,directory=str(root/'dist'))
+    factory=functools.partial(Handler,directory=str(dist))
     with http.server.ThreadingHTTPServer(('127.0.0.1',0),factory) as srv:
         threading.Thread(target=srv.serve_forever,daemon=True).start()
         try:yield 'http://127.0.0.1:%s/'%srv.server_port
@@ -66,6 +69,27 @@ def layouts(mode="classic"):
 def fun_layouts():
     layouts('fun')
 
+def trial_rules():
+    t=page(390,844,True)
+    assert t.evaluate('trialVersion')==version
+    assert t.evaluate('storagePrefix')=='my-blocks.v'+version+'.'
+    t.tap('#start');t.tap('[data-mode=fun]');t.tap('#go')
+    t.evaluate("""()=>{
+      game.energy=game.capacity;
+      game.cast('bolt');
+      game.p.x=5;game.p.y=0;
+      game.board[11][5]=3;game.board[11][4]=2;game.board[10][4]=1;
+      game.board[8][4]=7;
+      game.act('drop');
+      game.tick(strikeTime);
+      game.tick(10);sheet('pause');
+    }""")
+    t.reload();t.tap('#start');t.wait_for_function('!game.busy')
+    upper=t.evaluate('[game.board[8][4],game.board[10][4],game.board.at(-2)[4],game.board.at(-1)[4]]')
+    assert upper==([7,1,0,2] if version=='1.81' else [7,0,1,2]),upper
+    t.close()
+    print(version,'lightning, fall selection and resume OK',flush=True)
+
 def fun_mode():
     t=page(390,844,True)
     t.tap('#start');t.tap('[data-do=guide]')
@@ -101,12 +125,11 @@ def fun_mode():
       game.board.forEach(row=>row.fill(0));
       game.lines=game.score=game.combo=0;
       game.board.at(-1).fill(1,1);
-      game.board.at(-2)[0]=1;
-      game.board.at(-4).fill(1);game.board.at(-4)[1]=0;
-      game.board.at(-8)[1]=1;
+      game.board.at(-2).fill(1,1);
+      game.board.at(-4)[0]=1;game.board.at(-5)[0]=1;
       game.p.x=1;game.p.y=0;
       game.p.y=game.landing();game.place();
-      game.tick(strikeTime);game.tick(10);
+      game.tick(strikeTime);game.tick(50);
       if(!game.clearing.length)throw Error('no chain');
       sheet('pause');
     }""")
@@ -114,11 +137,24 @@ def fun_mode():
     t.wait_for_function('!game.busy')
     assert t.evaluate('[game.lines,game.score,game.energy]')==[2,325,0]
     assert t.inner_text('#points')=='00325'
-    for power in ('bomb','repair','bolt'):
+    assert t.evaluate('game.laserWait===4')
+    t.evaluate('game.energy=game.capacity;update()')
+    t.tap('#star')
+    assert t.is_disabled('[data-power=laser]') and '4 次' in t.inner_text('[data-power=laser]')
+    t.keyboard.press('3')
+    assert t.evaluate('page==="skills" && game.energy===game.capacity && game.laserWait===4')
+    t.tap('[data-do=back]')
+    for power in ('bomb','repair','bolt','bomb'):
         t.evaluate('game.energy=game.capacity;update()')
         t.tap('#star');t.tap(f'[data-power={power}]')
         assert t.evaluate('game.power')==power
         t.tap('[data-act=drop]');t.wait_for_function('!game.busy')
+    assert t.evaluate('!game.laserWait')
+    t.evaluate('game.energy=game.capacity;update()')
+    t.tap('#star')
+    assert t.is_enabled('[data-power=laser]')
+    t.tap('[data-power=laser]')
+    assert t.evaluate('game.power==="laser" && game.laserWait===4')
     t.tap('#pause');t.tap('dialog [data-do=help]');t.tap('[data-do=guide]')
     t.tap('[data-do=back]');t.tap('[data-do=back]')
     assert t.evaluate('page==="pause"')
@@ -240,7 +276,7 @@ def desktop():
     assert t.inner_text('#heading')=='已暂停'
     t.click('dialog [data-do=home]');assert t.inner_text('#start')=='继续游戏'
     t.context.set_offline(False);t.reload();t.click('#start')
-    assert t.evaluate('JSON.parse(game.snapshot()).board')==t.evaluate('JSON.parse(localStorage["my-blocks.v1.save.2"]).board')
+    assert t.evaluate('JSON.parse(game.snapshot()).board')==t.evaluate('JSON.parse(localStorage[storagePrefix+"save.2"]).board')
     assert not t.evaluate('settings.ghost')
     key('r');key('Escape');assert not t.is_visible('dialog')
     key('Escape');assert t.is_visible('dialog'),"Esc should pause"
@@ -292,7 +328,7 @@ def star():
     print('line animation, star and UI counters OK',flush=True)
 def storage():
     t=page(390,844,True)
-    t.evaluate('localStorage.setItem("my-blocks.v1.save.2","broken")');t.reload()
+    t.evaluate('localStorage.setItem(storagePrefix+"save.2","broken")');t.reload()
     t.tap('#start');assert t.is_visible('#board')
     t.tap('#pause');t.tap('[data-do=home]')
     t.tap('#fresh');t.tap('[data-mode=classic]');t.tap('dialog [data-do=new]');t.tap('[data-do=cancel]');t.tap('[data-do=back]');t.tap('[data-do=back]')
@@ -303,7 +339,7 @@ def storage():
     t.set_default_timeout(2400)
     t.on('pageerror',lambda e:errors.append(str(e)))
     t.context.set_offline(True)
-    t.set_content((root/'dist/index.html').read_text(),wait_until='load')
+    t.set_content((dist/'index.html').read_text(),wait_until='load')
     t.evaluate('document.fonts.ready')
     assert t.evaluate("offlineStorage && !!document.fonts.check('12px Pixel')")
     t.keyboard.press('Enter');t.keyboard.press('Enter');t.keyboard.press('Enter');t.keyboard.press('Space');t.keyboard.press('p')
@@ -369,8 +405,8 @@ def migration():
     t.evaluate("""()=>{
       const old=JSON.parse(new LakeGame(()=>{},null,0).snapshot());
       old.version=1;delete old.size;old.score=127;
-      localStorage.setItem('my-blocks.v1.save',JSON.stringify(old));
-      localStorage.setItem('my-blocks.v1.stats',JSON.stringify({score:953,games:1}));
+      localStorage.setItem(storagePrefix+'save',JSON.stringify(old));
+      localStorage.setItem(storagePrefix+'stats',JSON.stringify({score:953,games:1}));
     }""")
     t.reload();t.click('[data-do=records]')
     assert '00953' in t.inner_text('#record')
@@ -522,7 +558,7 @@ def gestures():
 with server() as url,sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=shutil.which('chromium'))
     try:
-        for check in [layouts,fun_layouts,fun_mode,eight_slots,fun_panels,switch_layout,desktop,touch,star,storage,fullscreen,presets,migration,upgrade,large,guides,gestures]:
+        for check in [layouts,fun_layouts,trial_rules,fun_mode,eight_slots,fun_panels,switch_layout,desktop,touch,star,storage,fullscreen,presets,migration,upgrade,large,guides,gestures]:
             if len(sys.argv)==1 or check.__name__ in sys.argv:check()
     finally:
         b.close()

@@ -9,13 +9,18 @@ const powerRules=[
   {goal:3,interval:8,radius:4,columns:3,repairs:10}
 ];
 const strikeTime=330;
+const laserCooldown=4;
 function rollPower(previous,streak,random=Math.random()){
-  const weights=[4,3,2,1].map((w,i)=>streak>=2&&powers[i]===previous?0:w);
+  const weights=[50,38,2,10].map((w,i)=>streak>=2&&powers[i]===previous?0:w);
   let pick=random*weights.reduce((a,b)=>a+b);
   return powers.find((_,i)=>(pick-=weights[i])<0);
 }
 
 class FunGame extends funBase.LakeGame{
+  constructor(emit,save,size,carryStacks=false){
+    super(emit,save,size);
+    this.carryStacks=carryStacks;
+  }
   get rules(){return powerRules[this.size]}
   get capacity(){return this.rules.goal}
   get busy(){return super.busy||!!this.phase}
@@ -25,6 +30,8 @@ class FunGame extends funBase.LakeGame{
     this.power=this.nextPower??null;
     this.fromSkill=false;
     this.chain=0;
+    this.falling=[];
+    this.laserWait??=0;
     this.lastPower??=null;
     this.streak??=0;
     if(this.power){
@@ -52,6 +59,9 @@ class FunGame extends funBase.LakeGame{
   }
   cast(kind){
     if(!powers.includes(kind)||this.busy||this.power||this.energy!==this.capacity)return false;
+    if(kind==='laser'&&this.laserWait)return false;
+    // Only a successful manual cast changes the laser cooldown.
+    this.laserWait=kind==='laser'?laserCooldown:Math.max(0,this.laserWait-1);
     // Replace a cell of the current piece so a skill cannot embed itself in the stack.
     const [dx,dy]=this.p.cells.slice().sort(([a,b],[c,d])=>d-b||Math.abs(a-1)-Math.abs(c-1))[0];
     this.p={id:5,cells:funBase.FORMS[5],x:this.p.x+dx,y:this.p.y+dy};
@@ -99,26 +109,49 @@ class FunGame extends funBase.LakeGame{
       for(const [x,y] of a.holes){this.board[y][x]=7;count++}
       if(!count)this.board[this.p.y][this.p.x]=6;
     }else{
+      const removed=[];
       for(let y=a.y;y<a.y+a.h;y++)for(let x=a.x;x<a.x+a.w;x++){
-        if(this.board[y][x]){this.board[y][x]=0;count++}
+        if(this.board[y][x]){this.board[y][x]=0;removed.push([x,y])}
       }
-      // A laser removes its row, but does not award a line or a charge.
-      if(this.power==='laser'){
-        this.board.splice(a.y,1);
-        this.board.unshift(Array(this.width).fill(0));
-      }
+      count=removed.length;
+      this.selectFalling(removed);
     }
     const bonus=count*(this.power==='repair'?10:5)*this.level;
     this.score+=bonus;
     this.emit('impact',{kind:this.power,count,bonus});
     this.settle();
   }
-  // Move one row at a time so lines formed at different heights can chain.
+  // Select once, after all hit cells are gone. Only these cells may fall.
+  selectFalling(removed){
+    const cells=new Set(),w=this.width;
+    if(this.power==='laser'){
+      // Even an empty row releases everything above it. No implicit row shift.
+      for(let y=0;y<this.p.y;y++)for(let x=0;x<w;x++){
+        if(this.board[y][x])cells.add(y*w+x);
+      }
+    }else{
+      const mark=(x,y)=>{
+        while(this.board[y]?.[x]&&!cells.has(y*w+x)){
+          cells.add(y*w+x);
+          if(!this.carryStacks)break;
+          y--;
+        }
+      };
+      for(const [x,y] of removed){
+        mark(x-1,y);mark(x+1,y);mark(x,y-1);mark(x,y+1);
+      }
+    }
+    // Bottom first. Within a column cells never pass one another.
+    this.falling=[...cells].sort((a,b)=>b-a);
+  }
   gravityStep(){
     let moved=false;
-    for(let y=this.height-2;y>=0;y--)for(let x=0;x<this.width;x++){
-      if(this.board[y][x]&&!this.board[y+1][x]){
-        this.board[y+1][x]=this.board[y][x];this.board[y][x]=0;moved=true;
+    for(let i=0;i<this.falling.length;i++){
+      const pos=this.falling[i],y=Math.floor(pos/this.width),x=pos%this.width;
+      if(this.board[y+1]?.[x]===0){
+        this.board[y+1][x]=this.board[y][x];this.board[y][x]=0;
+        this.falling[i]+=this.width;
+        moved=true;
       }
     }
     return moved;
@@ -129,7 +162,7 @@ class FunGame extends funBase.LakeGame{
     if(this.clearing.length){
       this.delay=250;
       this.emit('flash',this.clearing);
-    }else if(this.power!=='repair'){
+    }else if(this.falling.length){
       this.phase='gravity';this.delay=0;
     }else this.complete();
   }
@@ -144,6 +177,12 @@ class FunGame extends funBase.LakeGame{
     if(!this.fromSkill)this.energy=Math.min(this.capacity,this.energy+count);
     this.chain++;
     this.combo++;this.score+=bonus;this.lines+=count;
+    // Carry the original selection through ordinary line compression.
+    this.falling=this.falling.flatMap(pos=>{
+      const y=Math.floor(pos/this.width);
+      if(rows.includes(y))return [];
+      return pos+this.width*rows.filter(row=>row>y).length;
+    });
     this.board=this.board.filter((_,i)=>!rows.includes(i));
     while(this.board.length<this.height)this.board.unshift(Array(this.width).fill(0));
     this.clearing=[];
@@ -171,12 +210,16 @@ class FunGame extends funBase.LakeGame{
   }
   saveData(){
     const {power,nextPower,fromSkill,progress,target,streak,lastPower,chain,phase}=this;
-    return {...super.saveData(),version:3,power,nextPower,fromSkill,progress,target,streak,lastPower,chain,phase};
+    return {...super.saveData(),version:4,power,nextPower,fromSkill,progress,target,streak,lastPower,chain,phase,
+      laserWait:this.laserWait,falling:this.falling};
   }
   restore(s){
     const valid=k=>k===null||powers.includes(k);
     const within=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max;
-    if(s.version!==3||!valid(s.power)||!valid(s.nextPower)||!valid(s.lastPower)||
+    if(s.version!==4||!within(s.laserWait,laserCooldown)||
+       (s.power==='laser'&&s.fromSkill&&s.laserWait!==laserCooldown)||
+       !Array.isArray(s.falling)||s.falling.length>this.width*this.height||
+       !valid(s.power)||!valid(s.nextPower)||!valid(s.lastPower)||
        !within(s.streak,2)||!within(s.chain,this.height)||![6,this.rules.interval].includes(s.target)||
        !within(s.progress,s.target)||!!s.nextPower!==(s.progress===s.target)||
        (s.nextPower&&(s.next!==5||s.nextPower!==s.lastPower))||
@@ -185,6 +228,13 @@ class FunGame extends funBase.LakeGame{
        (s.phase&&!s.power)||(s.phase==='gravity'&&s.power==='repair'))throw Error('奇趣存档无效');
     for(const k of ['power','nextPower','fromSkill','progress','target','streak','lastPower','chain','phase'])this[k]=s[k];
     super.restore({...s,version:2});
+    if((s.phase==='gravity'&&!s.falling.length)||
+       (s.falling.length&&(!s.power||s.power==='repair'||(s.phase!=='gravity'&&!this.clearing.length)))||
+       new Set(s.falling).size!==s.falling.length||
+       !s.falling.every(pos=>within(pos,this.width*this.height-1)&&this.board[Math.floor(pos/this.width)][pos%this.width]))
+      throw Error('坍塌位置无效');
+    this.laserWait=s.laserWait;
+    this.falling=s.falling.sort((a,b)=>b-a);
   }
   checkPosition(s){
     if(!this.power)super.checkPosition(s);

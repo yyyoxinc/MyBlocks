@@ -177,7 +177,8 @@ function syncUI(){
   $('start').lastElementChild.textContent=save?'继续游戏':'开始游戏';
   $('fresh').hidden=!save;
   $('pause').hidden=view==='home';
-  $('game').hidden=view==='home';$('home').hidden=view!=='home';
+  $('game').hidden=view!=='game';$('home').hidden=view!=='home';
+  $('mainNav').hidden=view==='studio';
   applyVolume();
 }
 function cancelInputs(){
@@ -413,6 +414,7 @@ function doAction(action){
   if(!['mute','start','yes','undo','useHint','again','launchQuest'].includes(action))sound('open');
   if(questAction(action))return;
   switch(action){
+    case 'studio':enterWorkshop();break;
     case 'start':
       choice=settings.size;selectMode(settings.mode);
       if(slots[choice].save)start(false);else sheet('modes');
@@ -496,6 +498,7 @@ function press(kind,source){
   if(['left','right','soft'].includes(kind))repeat={kind,source,count:0,next:performance.now()+(kind==='soft'?58:165)};
 }
 document.addEventListener('keydown',e=>{
+  if(view==='studio')return;
   if(e.metaKey||e.ctrlKey||e.altKey)return;
   if(e.repeat&&['Space','Enter','ArrowDown','ArrowUp','ArrowRight','ArrowLeft'].includes(e.code))e.preventDefault();
   if(e.repeat)return;
@@ -582,6 +585,9 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)leave()});
 document.addEventListener('fullscreenchange',syncUI);
 window.addEventListener('resize',()=>{lastScene=-Infinity;dirty=true;if(inQuest())chapterBackground(chapterOf(game.stage.id))});
 function loop(now){
+  if(view==='studio'){
+    workshopView.frame(now);requestAnimationFrame(loop);return;
+  }
   const elapsed=Math.max(0,now-last),dt=Math.min(80,elapsed);last=now;
   if(now-lastScene>70&&(settings.motion||lastScene===-Infinity)){
     if(inQuest())lakeLights(settings.motion?now:0);else scenery(settings.motion?now:0);

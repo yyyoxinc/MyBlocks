@@ -1,5 +1,6 @@
 // Pixel sprites and three small landscape paintings. No additional image files.
 Object.assign(icons,{
+  tiles:'M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z',
   flag:'M2 1h2v1h5v1h5v8H9v-1H4v5H2z',
   rewind:'M6 1v3h5v1h2v1h1v2h1v4h-1v2h-2v1H6v-2h5v-1h1V8h-2V7H6v3H5V9H4V8H3V7H2V6H1V5h1V4h1V3h1V2h1V1z',
   bulb:'M5 0h6v1h2v2h1v5h-1v2h-2v2H5v-2H3V8H2V3h1V1h2z M5 3h3v1H6v3H4V4h1z M5 13h6v2H9v1H7v-1H5z',

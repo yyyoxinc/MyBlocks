@@ -1,11 +1,12 @@
 function handleButton(b){
   const d=b.dataset,act=d.do;
   if(act==='sound'){
-    settings.muted=!settings.muted;applyVolume();soundButton();saveStudio();
+    settings.muted=!settings.muted;applyVolume();soundButton();soundChanged();
     sound('open');return;
   }
   if(act==='close'){closeModal();return}
   if(act==='about'){if(run)pauseRun();else about();return}
+  if(act==='swap'||act==='saveAfter'){roomButton(b);return}
   if(run){runButton(act);return}
   if(stroke)return;
   if(d.room)selectRoom(d.room);
@@ -33,13 +34,13 @@ panel.addEventListener('change',e=>{
 });
 root.addEventListener('click',e=>{
   const b=e.target.closest('button');
-  if(!b||b.disabled)return;
+  if(!b||b.disabled||e.detail>0&&consumeDrag(b))return;
   unlock();handleButton(b);
   if(e.detail>0)b.blur();
 });
 root.addEventListener('pointerdown',unlock,{passive:true});
-root.addEventListener('keydown',e=>{
-  if(modal.open)return;
+function workshopKeys(e){
+  if(modal.open||e.isComposing)return;
   if(appKeys(e)){e.preventDefault();return}
   if(e.target.matches('textarea,select,input'))return;
   unlock();
@@ -48,7 +49,8 @@ root.addEventListener('keydown',e=>{
     if(e.target.closest('button')&&['Space','Enter'].includes(e.code))return;
     if(runKey(e))e.preventDefault();
   }else if(room==='edit'&&!stroke&&editorKeys(e))e.preventDefault();
-});
+}
+root.addEventListener('keydown',workshopKeys);
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointerdown',e=>{
   if(run){beginSwipe(e);return}
@@ -70,4 +72,54 @@ canvas.addEventListener('pointerup',e=>{
 for(const evt of ['pointercancel','lostpointercapture'])canvas.addEventListener(evt,e=>{
   if(gesture?.id===e.pointerId)gesture=null;
   if(stroke?.id===e.pointerId)finishStroke();
+});
+
+// Drag an existing chip to insert it elsewhere, or tap to remove it.
+let dragging=null,draggedButton=null;
+function consumeDrag(b){
+  const dragged=draggedButton===b;
+  draggedButton=null;
+  return dragged;
+}
+function moveInQueue(from,to){
+  if(from===to||to<0||to>=draft.queue.length)return;
+  edit(()=>{
+    const [piece]=draft.queue.splice(from,1);
+    draft.queue.splice(to,0,piece);
+  });
+}
+panel.addEventListener('pointerdown',e=>{
+  draggedButton=null;
+  if(run||stroke||dragging||room!=='edit'||e.button!==0)return;
+  const chip=e.target.closest('[data-cut]');
+  if(!chip)return;
+  const list=[...panel.querySelectorAll('[data-cut]')];
+  const boxes=list.map(el=>el.getBoundingClientRect());
+  chip.setPointerCapture(e.pointerId);
+  dragging={chip,list,boxes,id:e.pointerId,x:e.clientX,y:e.clientY,from:+chip.dataset.cut,to:null};
+});
+panel.addEventListener('pointermove',e=>{
+  if(!dragging||dragging.id!==e.pointerId)return;
+  const {chip,x,y,boxes,list}=dragging;
+  if(dragging.to===null&&Math.hypot(e.clientX-x,e.clientY-y)<7)return;
+  chip.classList.add('lift');
+  const to=boxes.findIndex(b=>e.clientX>=b.left-2&&e.clientX<=b.right+2&&e.clientY>=b.top-10&&e.clientY<=b.bottom+10);
+  dragging.to=to;
+  list.forEach((el,i)=>el.classList.toggle('target',i===to));
+});
+function dropChip(e){
+  if(!dragging||dragging.id!==e.pointerId)return;
+  const {chip,list,from,to}=dragging;dragging=null;
+  for(const el of list)el.classList.remove('lift','target');
+  if(to===null)return;
+  draggedButton=chip;
+  if(e.type==='pointerup'&&chip.isConnected&&room==='edit'&&!run)moveInQueue(from,to);
+}
+for(const evt of ['pointerup','pointercancel','lostpointercapture'])panel.addEventListener(evt,dropChip);
+panel.addEventListener('keydown',e=>{
+  if(!e.altKey||!['ArrowLeft','ArrowRight'].includes(e.code)||!e.target.matches('[data-cut]'))return;
+  e.preventDefault();
+  const from=+e.target.dataset.cut,to=from+(e.code==='ArrowLeft'?-1:1);
+  moveInQueue(from,to);
+  panel.querySelector('[data-cut="'+to+'"]')?.focus();
 });

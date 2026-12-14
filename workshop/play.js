@@ -1,6 +1,6 @@
 // Playtesting, incoming puzzles and daily levels share the same V1.82 physics.
 let run=null,gesture=null,lastTick=0,lastLight=-Infinity;
-const exitNames={edit:'回到工坊',guest:'返回收题',daily:'返回日历'};
+const exitNames={edit:'回到工坊',shelf:'返回关卡库',guest:'返回收题',daily:'返回日历'};
 function startRun(origin,d,source=null){
   const issue=draftIssue(d);
   if(issue){notifyPlayer(issue);return}
@@ -61,7 +61,7 @@ function renderRun(){
   const {game:g,draft:d,source,origin,replay}=run;
   resizeBoard(d.size);
   canvas.tabIndex=0;canvas.setAttribute('aria-label','解题棋盘');
-  $('caption').textContent=replay?'解法演示':origin==='daily'?source.stamp:origin==='guest'?'题号 '+source.stamp:'验证草稿';
+  $('caption').textContent=replay?'解法演示':origin==='daily'?source.stamp:origin==='guest'?'题号 '+source.stamp:origin==='shelf'?'我的关卡':'验证草稿';
   const key=d.goal[0],n=g.value(key);
   const played=g.turn-(g.busy&&!g.over?1:0);
   const value=key==='remain'?'余 '+n+' 格':Math.min(n,d.goal[1])+' / '+d.goal[1];

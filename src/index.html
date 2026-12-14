@@ -20,10 +20,15 @@
   </div>
   <div class="choices">
     <button class="gold" id="start" data-do="start"><i data-icon="play"></i><span>开始游戏</span></button>
-    <button id="challenges" data-do="adventure">
-      <i data-icon="flag"></i><span>挑战模式</span>
-      <span class="badge"><i data-icon="star"></i><b id="homeStars">0/90</b></span>
-    </button>
+    <div class="portals">
+      <button id="challenges" data-do="adventure">
+        <i data-icon="flag"></i><span>挑战模式</span>
+        <span class="badge"><i data-icon="star"></i><b id="homeStars">0/90</b></span>
+      </button>
+      <button id="workshop" data-do="studio">
+        <i data-icon="tiles"></i><span>关卡工坊</span><small>造关 · 试玩</small>
+      </button>
+    </div>
     <div class="pair">
       <button data-do="records"><i data-icon="cup"></i>最高纪录</button>
       <button data-do="settings"><i data-icon="gear"></i>游戏设置</button>
@@ -89,7 +94,7 @@
     <button class="gold" data-act="drop" aria-label="直落"><i data-icon="drop"></i></button>
   </div>
 </section>
-<nav>
+<nav id="mainNav">
   <button id="layout" data-do="layout" title="棋盘移到右侧 (L)" aria-label="棋盘移到右侧" aria-keyshortcuts="L"><i data-icon="swap"></i></button>
   <button data-do="help" title="玩法说明" aria-label="玩法说明"><i data-icon="help"></i></button>
   <button data-do="mute" id="mute" title="声音 (M)" aria-label="声音"><i data-icon="sound"></i></button>
@@ -98,6 +103,7 @@
 </nav>
 <dialog id="modal" class="frame" aria-labelledby="heading"><div id="sheet"></div></dialog>
 <div id="toast" role="status" hidden></div>
+<!-- studio -->
 <script>
 'use strict';
 /*scripts*/

@@ -266,3 +266,7 @@ textarea{word-break:break-all}
   .award{min-height:2.62em}
   .skin{gap:.32em;padding-block:.53em .62em}
 }
+[data-cut]{touch-action:none;cursor:grab}
+[data-cut].lift{opacity:.6;cursor:grabbing}
+[data-cut].target:before{background:#84ffe2}
+[data-cut].target:after{background:#287d93}

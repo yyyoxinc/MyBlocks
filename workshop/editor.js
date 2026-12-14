@@ -53,11 +53,11 @@ function renderEditor(){
     (isPower(p)?'<span>'+powerNames[p]+'</span>':''),'piece','添加'+pieceName(p))).join('');
   const issue=draftIssue(draft);
   panel.innerHTML='<div class="frame paint">'+
-    title('pencil','画棋盘',button('presets','新建 / 模板','slim'))+
+    title('pencil','画棋盘',button('presets','<span>新建 / </span>模板','slim'))+
     '<div id="palette">'+colors+'</div>'+
     '<div class="history">'+button('undo',cue('rewind')+'撤销','',disabled(!past.length))+
       button('redo',cue('rewind')+'重做','',disabled(!future.length))+button('clear','清空')+'</div></div>'+
-    '<div class="frame plan">'+title('tiles','排队列','<span>点选移除 · '+draft.queue.length+'/8</span>')+
+    '<div class="frame plan">'+title('tiles','排队列','<span>点按移除，拖动换序 · '+draft.queue.length+'/8</span>')+
     pieceRow(draft.queue,true)+'<div id="supply">'+add+'</div>'+
     '<div class="goalRow"><label for="rule">'+cue('flag')+'目标</label><select id="rule">'+options+'</select>'+
     (kind==='remain'?'':'<div class="stepper">'+button('less','−','',disabled(n<=1)+' aria-label="减少目标"')+

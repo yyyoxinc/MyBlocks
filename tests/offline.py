@@ -23,6 +23,13 @@ with sync_playwright() as p:
     t.wait_for_function('game.stars===3')
     t.reload()
     assert t.inner_text('#homeStars')=='3/90'
+    t.tap('#workshop')
+    studio=t.locator('#atelierHost')
+    studio.locator('button[data-do=save]').tap()
+    studio.locator('#workName').fill('离线草稿')
+    studio.locator('button[data-do=commitName]').tap()
+    t.reload()
+    assert t.evaluate("readObject('workshop').works[0].name")=='离线草稿'
     t.goto(pages['design/index.html'])
     t.tap('button[data-room=share]');t.tap('[data-do=receive]');t.tap('[data-do=sampleCode]')
     t.tap('[data-do=guest]');t.tap('[data-do=drop]')

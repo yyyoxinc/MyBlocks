@@ -203,3 +203,4 @@ function showResult(){
 function idleStudio(){checkDate()}
 function scheduleFrame(){requestAnimationFrame(frame)}
 function appKeys(){return false}
+function soundChanged(){saveStudio()}

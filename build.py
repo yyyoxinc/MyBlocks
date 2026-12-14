@@ -1,4 +1,4 @@
-"""Build a self-contained game. A named subdirectory keeps test builds separate."""
+"""Build a self-contained game and an isolated, optional design playground."""
 import argparse
 import base64
 from pathlib import Path
@@ -9,17 +9,25 @@ def read(name):
 def data(name):
     return base64.b64encode((root/name).read_bytes()).decode('ascii')
 
-def build(out):
-    version=read('VERSION').strip()
-    html=read('src/index.html').replace('{{version}}',version)
+core=['engine','fun','challenge','gesture','art','effects','quest-art','music']
+
+def assemble(out,template,styles,scripts):
+    html=read(template).replace('{{version}}',read('VERSION').strip())
     html=html.replace('{{rule}}','湖畔试炼')
-    html=html.replace('/*styles*/',read('src/style.css')+'\n'+read('src/quest.css'))
-    scripts=['engine','fun','levels','challenge','gesture','art','effects','quest-art','music','quest-ui','app']
-    html=html.replace('/*scripts*/','\n'.join(read('src/'+f+'.js') for f in scripts))
-    html=html.replace('LAKE_DATA',data('assets/lake.png')).replace('FONT_DATA',data('assets/pixel.woff2'))
+    html=html.replace('/*styles*/','\n'.join(read(f+'.css') for f in ['src/common',*styles]))
+    html=html.replace('/*scripts*/','\n'.join(read(f+'.js') for f in scripts))
+    if 'LAKE_DATA' in html:
+        html=html.replace('LAKE_DATA',data('assets/lake.png'))
+    html=html.replace('FONT_DATA',data('assets/pixel.woff2'))
     html=html.replace('FONT_LICENSE',read('assets/OFL.txt'))
     out.mkdir(parents=True,exist_ok=True)
     (out/'index.html').write_text(html,encoding='utf-8')
+
+def build(out):
+    assemble(out,'src/index.html',['src/style','src/quest'],
+             ['src/'+f for f in core+['levels','quest-ui','app']])
+    assemble(out/'design','design/index.html',['design/style'],
+             ['src/'+f for f in core]+['design/'+f for f in ['workshop','almanac','studio','play']])
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)

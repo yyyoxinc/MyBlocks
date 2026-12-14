@@ -170,7 +170,6 @@ function scenery(t){
   c.restore();
 }
 const board=$('board').getContext('2d');
-const preview=$('preview').getContext('2d');
 const CELL=16;
 let sparks=[],trail=null;
 function paintBoard(g,dt,effects){
@@ -242,7 +241,7 @@ function burst(x,y,palette,count){
     dx:Math.random()*.09-.045,dy:-.03-Math.random()*.065,ttl:200+Math.random()*450});
 }
 function paintNext(id,power){
-  const cells=FORMS[id],c=preview;
+  const cells=FORMS[id],c=$('preview').getContext('2d');
   c.setTransform(3,0,0,3,0,0);
   c.clearRect(0,0,64,48);
   if(power){powerIcon(c,power,12,4,40,settings.motion&&Math.floor(performance.now()/135)%2);return}

@@ -37,11 +37,16 @@ def build(out):
     js=scripts(*core,'src/levels','src/quest-ui','src/forge','src/app').replace('/*studioModules*/',modules)
     assemble(out,html,['src/style','src/quest','src/forge'],js)
 
+def build_design(out):
     prototype=scripts(*core,*desk,'design/almanac','design/studio',*editor,'workshop/share',*controls,'design/start')
     assemble(out/'design',read('design/index.html'),['workshop/desk'],prototype)
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--preview',action='store_true',help='Write the test build to dist/preview')
+    parser.add_argument('--with-design',action='store_true',help='Also build the separate archived prototype')
     args=parser.parse_args()
-    build(root/'dist'/('preview' if args.preview else ''))
+    out=root/'dist'/('preview' if args.preview else '')
+    build(out)
+    if args.with_design:
+        build_design(out)

@@ -212,6 +212,17 @@ def workshop_layouts():
                 const right=settings.rightBoard;
                 const br=q('#board').getBoundingClientRect();
                 if(!br.width||!br.height)issues.push(name+' no board');
+                if(innerHeight<=590&&innerWidth>=540&&innerWidth>innerHeight){
+                  // A long tool rail must not push any part of the board below the fold.
+                  const edge=q('#easel').getBoundingClientRect();
+                  if(edge.y<-.5||edge.bottom>innerHeight+.5)issues.push(name+' board clipped');
+                  if(name!=='play'&&name!=='zoom'){
+                    bench.scrollTop=bench.scrollHeight;
+                    const after=q('#board').getBoundingClientRect();
+                    if(after.y<-.5||after.bottom>innerHeight+.5)issues.push(name+' board scrolled out');
+                    bench.scrollTop=0;
+                  }
+                }
                 if(bench.scrollWidth>innerWidth+1)issues.push(name+' hscroll '+bench.scrollWidth);
                 if(name==='play'&&bench.scrollHeight>innerHeight+2)issues.push(name+' vscroll '+(bench.scrollHeight-innerHeight));
                 if(name==='zoom'&&innerHeight>innerWidth&&innerWidth<681&&bench.scrollHeight>innerHeight+2)issues.push(name+' vscroll '+(bench.scrollHeight-innerHeight));

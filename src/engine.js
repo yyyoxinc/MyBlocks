@@ -51,12 +51,12 @@ class LakeGame{
     this.score=this.lines=this.combo=this.energy=0;
     this.clearing=[];
     this.over=false;
-    if(data){
-      this.restore(data);
-    }else{
-      this.next=this.draw();
-      this.spawn();
-    }
+    if(data)this.restore(data);
+    else this.deal();
+  }
+  deal(){
+    this.next=this.draw();
+    this.spawn();
   }
   draw(){
     if(!this.bag.length){

@@ -72,11 +72,13 @@ function toast(s){
 }
 function remember(){
   if(game&&!game.over){
+    if(inQuest()){rememberQuest();return}
     slots[game.size].save=game.snapshot();write(slotKey('save',game.size),slots[game.size].save);
   }
 }
 function update(){
   if(!game)return;
+  if(inQuest()){updateQuest();return}
   $('points').textContent=padNumber(game.score,5);
   $('points').style.fontSize=game.score>99999?'.9em':'';
   $('lines').textContent=padNumber(game.lines);
@@ -108,6 +110,7 @@ function message(text){
   clearTimeout(bonusTimer);bonusTimer=setTimeout(()=>b.textContent='',910);
 }
 function event(name,data){
+  if(name==='end'&&inQuest()){finishQuest();return}
   const fx=settings.motion;
   if(name==='left'||name==='right'){
     // A single swipe can cross dozens of columns in one frame.
@@ -124,7 +127,7 @@ function event(name,data){
   }
   if(name==='cast'){sound('star');message(powerNames[data]+'就绪')}
   if(name==='impact'){
-    if(data.bonus)message(powerNames[data.kind]+' +'+data.bonus);
+    if(data.bonus&&!inQuest())message(powerNames[data.kind]+' +'+data.bonus);
     if(fx)burst(game.p.x*16+8,game.p.y*16+8,[powerColors[data.kind],'#fffadd'],data.kind==='bomb'?32:12);
   }
   if(name==='place'){
@@ -138,7 +141,8 @@ function event(name,data){
   if(name==='flash'&&fx)for(const row of data)for(let i=0;i<game.width;i++)burst(i*16+8,row*16+8,['#fff8ce','#ffd050','#ff9490'],7);
   if(name==='clear'){
     const lead=data.chain>1?data.chain+' 连锁 ×'+data.multiplier:data.level?'等级提升':data.charged?'星光已满':game.combo>1?game.combo+' 连击':data.count>1?data.count+' 行':'';
-    message(lead+' +'+data.bonus);
+    if(!inQuest())message(lead+' +'+data.bonus);
+    else if(data.chain>1||data.count>1)message(data.chain>1?data.chain+' 连锁':data.count+' 行同消');
     sound(data.level?'level':'clear',game.combo-1);
   }else sound(name);
   if(name==='star'){
@@ -160,6 +164,9 @@ function event(name,data){
 const layoutLabel=()=>settings.rightBoard?'棋盘移到左侧':'棋盘移到右侧';
 function syncUI(){
   $('game').classList.toggle('rightBoard',settings.rightBoard);
+  $('homeStars').textContent=totalStars()+'/90';
+  document.body.classList.toggle('still',!settings.motion);
+  chapterBackground(inQuest()?chapterOf(game.stage.id):null);
   $('layout').title=layoutLabel()+' (L)';
   $('layout').setAttribute('aria-label',layoutLabel());
   $('mute').firstElementChild.innerHTML=svg(settings.muted?'silent':'sound');
@@ -194,16 +201,23 @@ function start(fresh){
       if(game.size!==choice)throw Error('棋盘与存档不匹配');
     }catch{game=makeGame(event,null,choice);toast('旧存档无法读取，已开启新的一局')}
   }else game=makeGame(event,null,choice);
+  mountGame();
+}
+function mountGame(){
+  cancelInputs();
   const canvas=$('board');
   const scale=game.width>=50?1:game.width>=20?2:3;
   canvas.width=game.width*CELL*scale;canvas.height=game.height*CELL*scale;
   canvas.style.setProperty('--ratio',game.width/game.height);
   canvas.setAttribute('aria-label',game.width+' 列 '+game.height+' 行棋盘');
-  $('game').classList.toggle('fun',mode==='fun');
-  $('game').setAttribute('aria-label',modeNames[mode]+'模式');
+  $('game').classList.toggle('fun',!inQuest()&&mode==='fun');
+  $('game').classList.toggle('challenge',inQuest());
+  document.querySelector('[data-act=soft]').setAttribute('aria-label',inQuest()?'下移':'加速');
+  $('questHud').hidden=!inQuest();
+  $('game').setAttribute('aria-label',inQuest()?'挑战模式 '+levelTitle(game.stage):modeNames[mode]+'模式');
   view='game';sparks=[];trail=null;last=performance.now();
   lastScene=-Infinity;
-  $('bonus').textContent='';document.activeElement?.blur();
+  $('bonus').textContent='';clearTimeout(bonusTimer);document.activeElement?.blur();
   syncUI();update();remember();beat=0;sound('start');
 }
 function home(){
@@ -294,11 +308,13 @@ function modePicker(){
     '<button class="modeCard" data-mode="'+m+'"><canvas width="64" height="48" aria-hidden="true"></canvas>'+
     '<span><b>'+modeNames[m]+'模式</b><small>'+(m==='fun'?'特殊方块 · 连带坍塌':'星光补位 · 经典消行')+'</small></span>'+
     '<i>'+svg('play')+'</i></button>').join('')+
+    '<button class="modeCard" data-mode="challenge"><canvas width="64" height="48" aria-hidden="true"></canvas>'+
+    '<span><b>挑战模式</b><small>湖畔试炼 · '+totalStars()+'/90 星</small></span><i>'+svg('play')+'</i></button>'+
     btn('guide','奇趣方块图鉴')+btn('back','返回');
 }
 function modeTabs(){
   return '<div class="tabs">'+Object.entries(modeNames).map(([m,label])=>
-    '<button data-records="'+m+'" aria-pressed="'+(mode===m)+'" class="'+(mode===m?'gold':'')+'">'+label+'模式</button>').join('')+'</div>';
+    '<button data-records="'+m+'" aria-pressed="'+(mode===m)+'" class="'+(mode===m?'gold':'')+'">'+label+'模式</button>').join('')+'<button data-do="adventure">挑战模式</button></div>';
 }
 function skillCards(size,choose){
   const {radius,columns,repairs}=powerRules[size],side=radius*2+1;
@@ -318,13 +334,18 @@ function sheet(id){
   if(id==='modes')back='';
   if(playing())remember();
   cancelInputs();page=id;
-  let html='';
-  switch(id){
+  let html=questDialog(id);
+  if(!html)switch(id){
     case 'modes':html=modePicker();break;
     case 'skills':
       html=title('选择技能','star')+skillCards(game.size,true)+
         '<p>已暂停。点选技能或按 1 至 4，替换手中的方块。取消可保留能量。</p>'+btn('back','取消');break;
     case 'guide':
+      if(inQuest()||old==='questRules'){
+        html=title('试炼方块图鉴')+skillCards(inQuest()?game.size:0,false)+
+          '<p>炸弹、雷电会带动命中格的四邻和它们上方相连的堆叠。激光即使扫空也让整行上方坍塌。</p>'+
+          '<p>修复从底部填暗洞，迷你最多补 2 格，标准最多补 3 格。没有洞时留下一格。试炼按队列出块，没有充能技能。</p>'+btn('back','返回');break;
+      }
       html=title('奇趣方块图鉴')+skillCards(choice,false)+
         '<p>首枚特殊方块排第 7。炸弹和雷电让被清方格上下左右的邻格，以及邻格正上方连续堆叠的方格下落。连锁最高 5 倍。</p>'+
         '<p>激光清行只计格分，扫空也让上方坍塌。满星点星星或按 X 选技能，技能不充能。主动激光用后需再用 4 次其他技能。</p>'+btn('back','返回');break;
@@ -332,6 +353,7 @@ function sheet(id){
       html=title(modeNames[mode]+' · 选择棋盘')+sizePicker()+speedPicker()+
         '<div id="launch"></div>'+btn('back','返回');break;
     case 'pause':
+      if(inQuest()){html=questPause();break}
       html=title(mode==='fun'?'奇趣 · 暂停':'已暂停','pause')+speedPicker()+btn('resume','继续游戏',true)+
         btn('layout',layoutLabel())+btn('new','重新开始')+
         btn('settings','游戏设置')+btn('help','玩法说明')+btn('home','保存并退出');break;
@@ -341,7 +363,7 @@ function sheet(id){
       html=title(newRecord?'新纪录！':'本局结束',newRecord?'cup':'star')+summary(game)+
         btn('yes','再来一局',true)+btn('home','返回主菜单');break;
     case 'settings':
-      html=title('游戏设置','gear')+speedPicker()+sensitivityPicker();
+      html=title('游戏设置','gear')+(inQuest()?'':speedPicker())+sensitivityPicker();
       for(const [name,label] of Object.entries({music:'背景音乐',fx:'游戏音效',ghost:'落点提示',range:'特殊方块范围预览',motion:'动态效果'}))
         html+=btn(name,label+'<span>'+(settings[name]?'开启':'关闭')+'</span>').replace('class=""','class="row" aria-pressed="'+settings[name]+'"');
       html+=canVibrate?'<button class="row" data-do="haptics" aria-pressed="'+settings.haptics+'">震动反馈<span>'+(settings.haptics?'开启':'关闭')+'</span></button>':
@@ -352,6 +374,7 @@ function sheet(id){
       html=title('最高纪录','cup')+modeTabs()+sizePicker()+'<div id="record"></div>'+
         '<p>各模式和棋盘独立，五档共用纪录。</p>'+btn('back','返回',true);break;
     case 'help':
+      if(inQuest()){html=questHelp();break}
       html=title('玩法说明','help')+
         '<p>把一行填满即可消除，不限颜色。每消 10 行加速一级，最高 10 级。顶端放不下新方块时结束。</p>'+
         '<p>棋盘越宽，下落越快。各档倍速以当前棋盘的二档（1x）为准。</p>'+
@@ -359,17 +382,23 @@ function sheet(id){
         '<p>轻点旋转，横滑移动，慢拖加速，快滑向下直落。可以先横移再向下甩，转向后锁定列。若容易误移，在设置里调低触控灵敏度。</p>'+
         '<p>← → 移动　↑ / Z 正反转<br>↓ 加速　空格 直落　P 暂停<br>R 重开　M 静音　F 全屏<br>双箭头或 L 切换棋盘位置</p>'+btn('guide','奇趣方块图鉴')+btn('back','知道了',true);break;
   }
+  modal.dataset.page=id;
+  modal.dataset.chapter=chapter;
   $('sheet').innerHTML=html;
+  paintQuestDialog(id);
   if(id==='records'||id==='setup')showSize(choice);
   if(id==='modes'||id==='skills'||id==='guide')paintCards();
   if($('speeds'))showSpeed();
   if($('sensitivity'))showSensitivity();
   if(!modal.open)modal.showModal();
   $('sheet').scrollTop=0;
-  const focus={modes:'[data-mode='+settings.mode+']',guide:'[data-do=back]',setup:'#go',confirm:'[data-do=cancel]',pause:'[data-do=resume]',records:'[data-size][aria-pressed=true]',settings:'[data-gear][aria-pressed=true]'};
-  $('sheet').querySelector(focus[id]||'button').focus({preventScroll:true});
+  const focus={hint:'[data-do=back]',questRestart:'[data-do=back]',modes:'[data-mode='+settings.mode+']',guide:'[data-do=back]',setup:'#go',confirm:'[data-do=cancel]',pause:'[data-do=resume]',records:'[data-size][aria-pressed=true]',settings:'[data-gear][aria-pressed=true]'};
+  const target=$('sheet').querySelector('[data-focus]')||
+    (focus[id]&&$('sheet').querySelector(focus[id]))||$('sheet').querySelector('button:not(:disabled)');
+  target?.focus({preventScroll:true});
 }
 function backOut(){
+  if(questBack())return;
   if(page==='pause'||page==='skills')closeSheet();
   else if(page==='guide')sheet(previousScreen);
   else if(page==='setup')sheet('modes');
@@ -381,7 +410,8 @@ function backOut(){
 modal.addEventListener('cancel',e=>{e.preventDefault();backOut()});
 function doAction(action){
   unlock();
-  if(action!=='mute'&&action!=='start'&&action!=='yes')sound('open');
+  if(!['mute','start','yes','undo','useHint','again','launchQuest'].includes(action))sound('open');
+  if(questAction(action))return;
   switch(action){
     case 'start':
       choice=settings.size;selectMode(settings.mode);
@@ -401,7 +431,7 @@ function doAction(action){
       if(view==='home')toast(settings.rightBoard?'棋盘在右侧':'棋盘在左侧');
       break;
     case 'resume':closeSheet();break;
-    case 'new':sheet('confirm');break;
+    case 'new':if(inQuest())questAction('restartQuest');else sheet('confirm');break;
     case 'cancel':case 'back':backOut();break;
     case 'home':home();break;
     case 'pause':case 'help':case 'settings':sheet(action);break;
@@ -428,8 +458,10 @@ function doAction(action){
 }
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');
-  if(!b)return;
-  if(b.dataset.mode){selectMode(b.dataset.mode);sound('open');sheet('setup')}
+  if(!b||b.disabled)return;
+  if(b.dataset.mode==='challenge'){sound('open');questMap('modes')}
+  else if(b.dataset.stage){sound('open');selectStage(+b.dataset.stage)}
+  else if(b.dataset.mode){selectMode(b.dataset.mode);sound('open');sheet('setup')}
   else if(b.dataset.records){selectMode(b.dataset.records);sound('open');sheet('records')}
   else if(b.dataset.power&&page==='skills'){if(game.cast(b.dataset.power))closeSheet()}
   else if(b.hasAttribute('data-size')){showSize(+b.dataset.size);b.focus();sound('open')}
@@ -445,6 +477,7 @@ document.addEventListener('click',e=>{
 });
 function action(kind){
   if(!playing())return;
+  if(inQuest()&&kind==='star')return;
   if(kind==='star'&&game instanceof FunGame){
     if(game.busy)return;
     if(game.power)message('请先落下特殊方块');
@@ -452,7 +485,9 @@ function action(kind){
     else sheet('skills');
     return;
   }
-  if(!game.act(kind)&&kind==='star'&&!game.busy)
+  const acted=game.act(kind);
+  if(acted&&kind==='drop'&&inQuest())remember();
+  if(!acted&&kind==='star'&&!game.busy)
     message(game.energy<4?'再消 '+(4-game.energy)+' 行充能':'已经是单格');
 }
 const keymap={ArrowLeft:'left',ArrowRight:'right',ArrowDown:'soft',ArrowUp:'cw',KeyZ:'ccw',Space:'drop',KeyX:'star'};
@@ -466,6 +501,7 @@ document.addEventListener('keydown',e=>{
   if(e.repeat)return;
   unlock();
   const k=e.code;
+  if(questKey(e)){e.preventDefault();return}
   if(k==='KeyL'&&(!modal.open||page==='pause')){e.preventDefault();doAction('layout');return}
   if(modal.open){
     if(page==='skills'&&/^[1-4]$/.test(e.key)){
@@ -499,6 +535,9 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('keyup',e=>{if(repeat?.source===e.code)repeat=null});
 document.addEventListener('pointerdown',unlock,{passive:true});
+$('qQueue').addEventListener('click',e=>{
+  if(e.target.closest('.current'))questAction('center');
+});
 $('pad').addEventListener('pointerdown',e=>{
   const b=e.target.closest('[data-act]');
   if(!b||!playing())return;
@@ -541,13 +580,15 @@ window.addEventListener('blur',leave);
 window.addEventListener('pagehide',leave);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)leave()});
 document.addEventListener('fullscreenchange',syncUI);
-window.addEventListener('resize',()=>{lastScene=-Infinity;dirty=true});
+window.addEventListener('resize',()=>{lastScene=-Infinity;dirty=true;if(inQuest())chapterBackground(chapterOf(game.stage.id))});
 function loop(now){
-  const dt=Math.min(80,Math.max(0,now-last));last=now;
+  const elapsed=Math.max(0,now-last),dt=Math.min(80,elapsed);last=now;
   if(now-lastScene>70&&(settings.motion||lastScene===-Infinity)){
-    scenery(settings.motion?now:0);if(view==='home')friends(settings.motion?now:300);lastScene=now;
+    if(inQuest())lakeLights(settings.motion?now:0);else scenery(settings.motion?now:0);
+    if(view==='home')friends(settings.motion?now:300);
+    lastScene=now;
   }
-  music(view==='game'&&!modal.open);
+  music(playing()?(inQuest()?2:1):0);
   if(playing()){
     if(repeat&&now>=repeat.next){
       const held=repeat;
@@ -559,9 +600,10 @@ function loop(now){
     const y=game.p.y;
     if(settings.motion&&(game.power||game.nextPower)&&Math.floor(now/120)!==Math.floor((now-dt)/120)){
       dirty=true;
-      if(game.nextPower)paintNext(game.next,game.nextPower);
+      if(!inQuest()&&game.nextPower)paintNext(game.next,game.nextPower);
     }
-    game.tick(dt,settings.gear);
+    if(inQuest()){game.tick(elapsed);updateQuestClock()}
+    else game.tick(dt,settings.gear);
     if(y!==game.p.y||game.busy||sparks.length||trail)dirty=true;
   }
   if(dirty&&view==='game'){
@@ -569,7 +611,7 @@ function loop(now){
   }
   requestAnimationFrame(loop);
 }
-decorate();syncUI();friends(300);
+readBook();decorate();syncUI();friends(300);
 logo();
 if(offlineStorage)toast('存储不可用，离开页面后进度可能丢失');
 requestAnimationFrame(loop);

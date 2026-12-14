@@ -41,6 +41,7 @@ function paintCards(){
   for(const canvas of modal.querySelectorAll('canvas')){
     const c=canvas.getContext('2d'),{mode,power}=canvas.parentElement.dataset;
     if(power){powerIcon(c,power,0,0,48,true);continue}
+    if(mode==='challenge'){questIcon(c);continue}
     if(mode==='classic'){
       block(c,7,26,1);block(c,23,26,1);block(c,39,26,2);block(c,39,10,2);block(c,23,10,0);
       sparkle(c,10,10,3);sparkle(c,56,22,2);

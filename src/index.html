@@ -10,6 +10,7 @@
 </head>
 <body>
 <div id="lake"></div>
+<canvas id="chapterSky" hidden aria-hidden="true"></canvas>
 <canvas id="air" aria-hidden="true"></canvas>
 <main id="home">
   <div class="identity">
@@ -19,6 +20,10 @@
   </div>
   <div class="choices">
     <button class="gold" id="start" data-do="start"><i data-icon="play"></i><span>开始游戏</span></button>
+    <button id="challenges" data-do="adventure">
+      <i data-icon="flag"></i><span>挑战模式</span>
+      <span class="badge"><i data-icon="star"></i><b id="homeStars">0/90</b></span>
+    </button>
     <div class="pair">
       <button data-do="records"><i data-icon="cup"></i>最高纪录</button>
       <button data-do="settings"><i data-icon="gear"></i>游戏设置</button>
@@ -56,6 +61,26 @@
       <div><strong><kbd>空格</kbd></strong>直落</div>
     </div>
   </aside>
+  <div id="questHud" hidden>
+    <div class="qInfo">
+      <div class="qTitle"><span id="qChapter"></span><b id="qTitle"></b></div>
+      <div class="frame qClock"><i data-icon="clock"></i><span id="qTime"></span></div>
+      <div class="frame qGoal"><span id="qGoal"></span><b id="qValue"></b><div id="goalBar"><div></div></div></div>
+      <div class="frame qBonus"><span id="qExtra"></span><b id="qBonus"></b></div>
+    </div>
+    <div class="qTools">
+      <div class="frame queueBox">
+        <span id="qMoves"></span><div id="qQueue" class="queue"></div>
+      </div>
+      <button id="undo" data-do="undo" title="撤销上一步 (U)" aria-keyshortcuts="U">
+        <i data-icon="rewind"></i>撤销<kbd>U</kbd>
+      </button>
+      <button id="hint" data-do="hint" title="查看提示 (H)" aria-keyshortcuts="H">
+        <i data-icon="bulb"></i>提示<kbd>H</kbd>
+      </button>
+      <div class="questKeys">↑ 旋转　空格 直落<br>← → 移动　C 归位</div>
+    </div>
+  </div>
   <div id="pad">
     <button data-act="left" aria-label="向左"><i data-icon="left"></i></button>
     <button data-act="right" aria-label="向右"><i data-icon="right"></i></button>

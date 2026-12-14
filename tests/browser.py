@@ -554,12 +554,17 @@ def gestures():
     t.close()
     print('swipe positions, action cancellation, 10x label, preferences and haptic calls OK',flush=True)
 
-with server() as url,sync_playwright() as pw:
-    b=pw.chromium.launch(executable_path=shutil.which('chromium'))
-    try:
-        for check in [layouts,fun_layouts,local_gravity,fun_mode,eight_slots,fun_panels,switch_layout,desktop,touch,star,storage,fullscreen,presets,migration,upgrade,large,guides,gestures]:
-            if len(sys.argv)==1 or check.__name__ in sys.argv:check()
-    finally:
-        b.close()
-        if errors:print(errors)
-    assert not errors
+def run(checks):
+    global b,url
+    with server() as url,sync_playwright() as pw:
+        b=pw.chromium.launch(executable_path=shutil.which('chromium'))
+        try:
+            for check in checks:
+                if len(sys.argv)==1 or check.__name__ in sys.argv:check()
+        finally:
+            b.close()
+            if errors:print(errors)
+        assert not errors
+
+if __name__=="__main__":
+    run([layouts,fun_layouts,local_gravity,fun_mode,eight_slots,fun_panels,switch_layout,desktop,touch,star,storage,fullscreen,presets,migration,upgrade,large,guides,gestures])

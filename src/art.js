@@ -188,7 +188,8 @@ function paintBoard(g,dt,effects){
     if(W<20)rect(c,x,y,.65,.65,'#6a4368');
     const id=g.board[j][i];
     if(!id)continue;
-    if(W<50)block(c,x,y,id-1);
+    if(id===JEWEL)crystal(c,x,y);
+    else if(W<50)block(c,x,y,id-1);
     else{
       rect(c,x+1,y+1,14,14,tints[id-1][2]);
       rect(c,x+1,y+1,14,3,tints[id-1][3]);
@@ -205,6 +206,7 @@ function paintBoard(g,dt,effects){
         c.strokeRect(x+1,y+1,14,14);c.setLineDash([]);
       }
     }
+    if(g.guide)drawAdvice(c,g);
     if(g.power){
       if(settings.range)drawArea(c,g,land,grid,effects);
       if(W>=50)rect(c,p.x*16,p.y*16,16,16,powerColors[g.power]);

@@ -139,6 +139,12 @@ class ChallengeGame extends puzzleBase.FunGame{
   }
   act(action){
     if(this.busy||action==='star')return false;
+    if(action==='center'){
+      const guide=this.guide;
+      this.pick();this.guide=guide;
+      this.emit('save');
+      return true;
+    }
     if(action==='drop'){
       this.moves.push(this.pose());
       this.guide=null;

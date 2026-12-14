@@ -23,3 +23,11 @@
 @media(max-height:540px) and (orientation:landscape){
   .portals :is(#challenges,#workshop){font-size:min(3vw,4.95dvh)}
 }
+/* Leave the top controls clear even when the saved-game row is present. */
+@media(orientation:landscape) and (min-height:541px) and (max-aspect-ratio:13/10){
+  .identity{width:min(74vw,76dvh)}
+  #home{gap:4dvh;padding-block:env(safe-area-inset-top) 1.6dvh}
+}
+@media(orientation:portrait) and (max-height:400px){
+  #home{padding-top:max(6dvh,env(safe-area-inset-top));gap:3dvh}
+}

@@ -46,6 +46,23 @@ def overlap(t):
       return issues;
     }""")
 
+def saved_home():
+    # Sweep both sides of the portrait, short landscape and tablet breakpoints.
+    sizes=[(round(h*r),h) for h in (320,390,500,540,541,568,600,667,720,800,900,1024,1200)
+           for r in (.46,.62,.75,.95,1,1.01,1.125,1.28,1.3,1.31,1.5,1.77,2.2) if h*r>=320]
+    for touch in (False,True):
+        t=page(900,800,touch)
+        t.click('#start');t.click('[data-mode=classic]');t.click('#go')
+        t.keyboard.press('Space');t.keyboard.press('p');t.click('dialog [data-do=home]')
+        assert t.is_visible('#fresh')
+        t.evaluate('settings.motion=false')
+        for w,h in sizes:
+            t.set_viewport_size({'width':w,'height':h})
+            issues=overlap(t)
+            assert not issues,(touch,w,h,issues)
+        t.close()
+    print(len(sizes),'saved home sizes on mouse and touch OK',flush=True)
+
 def layouts(mode="classic"):
     for touch,sets in [(False,[(1920,1080),(1440,900),(1366,768),(1280,960),(1024,768),(900,800),(1024,1024)]),
                        (True,[(390,844),(375,667),(320,568),(360,800),(430,932),(768,1024),(820,1180),(844,390),(667,375),(568,320),(1024,768),(900,800),(915,412)])]:
@@ -567,4 +584,4 @@ def run(checks):
         assert not errors
 
 if __name__=="__main__":
-    run([layouts,fun_layouts,local_gravity,fun_mode,eight_slots,fun_panels,switch_layout,desktop,touch,star,storage,fullscreen,presets,migration,upgrade,large,guides,gestures])
+    run([saved_home,layouts,fun_layouts,local_gravity,fun_mode,eight_slots,fun_panels,switch_layout,desktop,touch,star,storage,fullscreen,presets,migration,upgrade,large,guides,gestures])

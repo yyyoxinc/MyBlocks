@@ -23,9 +23,9 @@
       <button data-do="records"><i data-icon="cup"></i>最高纪录</button>
       <button data-do="settings"><i data-icon="gear"></i>游戏设置</button>
     </div>
-    <button class="small" data-do="setup" id="fresh" hidden>切换棋盘 / 新游戏</button>
+    <button class="small" data-do="setup" id="fresh" hidden>切换模式 / 棋盘</button>
   </div>
-  <small>V1.7</small>
+  <small>V1.8</small>
 </main>
 <section id="game" hidden aria-label="无尽模式">
   <div class="stats">
@@ -39,13 +39,16 @@
     <button id="star" data-act="star" title="消除 4 行后，按 X 把方块缩成一格" aria-label="星光补位">
       <i data-icon="star"></i><span id="meter"><em></em><em></em><em></em><em></em></span><kbd>X</kbd>
     </button>
+    <div class="frame" id="purple" hidden>
+      <span id="specialText"></span><span id="track"><span></span></span>
+    </div>
   </div>
   <div class="frame" id="well">
     <canvas id="board" width="384" height="672" aria-label="棋盘"></canvas>
     <output id="bonus" aria-live="polite"></output>
   </div>
   <aside>
-    <div class="frame next"><span>下一个</span><canvas id="preview" width="192" height="144"></canvas></div>
+    <div class="frame next"><span id="nextLabel">下一个</span><canvas id="preview" width="192" height="144"></canvas></div>
     <div class="frame keys">
       <div><strong><kbd>←</kbd><kbd>→</kbd></strong>移动</div>
       <div><strong><kbd>↑</kbd></strong>旋转</div>

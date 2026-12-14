@@ -11,17 +11,21 @@ with sync_playwright() as pw:
     for n,name in enumerate(['湖畔小屋','追逐星光','音效集']):
         raw=t.evaluate('''async n=>{
           let step=n===0?.305:.225;
-          audio=new OfflineAudioContext(1,Math.round(24000*(n===2?10:64*step)),24000);
+          audio=new OfflineAudioContext(1,Math.round(24000*(n===2?13:64*step)),24000);
           bus=audio.createGain();bus.gain.value=.68;bus.connect(audio.destination);
           if(n===2){
             const original=tone;
             let at=0;
             tone=(key,len,vol,type,when)=>original(key,len,vol,type,at+when);
-            for(const effect of ['open','start','left','right','cw','ccw','place','star','clear','level','end']){
+            for(const effect of ['open','start','left','right','cw','ccw','place','star','clear','level','end','bomb','bolt','laser','repair']){
               sound(effect);at+=.84;
             }
           }else for(let i=0;i<64;i++)arrange(n,i,i*step);
           const samples=(await audio.startRendering()).getChannelData(0);
+          if(n===2)for(let i=0;i<15;i++){
+            const start=Math.round(i*.84*24000);
+            if(!samples.subarray(start,start+12000).some(s=>Math.abs(s)>.001))throw Error('silent sound '+i);
+          }
           const pcm=new Int16Array(samples.length);
           const peak=samples.reduce((a,v)=>Math.max(a,Math.abs(v)),0);
           if(!(peak>0.001&&peak<1))throw Error('unexpected peak '+peak);

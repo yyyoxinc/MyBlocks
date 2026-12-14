@@ -69,6 +69,7 @@ class LakeGame{
     return this.bag.pop();
   }
   get level(){return Math.min(SPEED.length,1+Math.floor(this.lines/10))}
+  get capacity(){return 4}
   get busy(){return this.over || !!this.clearing.length}
   spawn(){
     const id=this.next,cells=FORMS[id];
@@ -159,8 +160,8 @@ class LakeGame{
     const rows=this.clearing, count=rows.length;
     if(!count)return;
     const level=this.level, bonus=[0,100,300,600][count]*level+50*this.combo;
-    const charged=this.energy<4 && this.energy+count>=4;
-    this.energy=Math.min(4,this.energy+count);
+    const charged=this.energy<this.capacity && this.energy+count>=this.capacity;
+    this.energy=Math.min(this.capacity,this.energy+count);
     this.combo++;
     this.lines+=count;
     this.score+=bonus;
@@ -193,9 +194,10 @@ class LakeGame{
       if(this.lock>=500)this.place();
     }
   }
-  snapshot(){
+  snapshot(){return JSON.stringify(this.saveData())}
+  saveData(){
     const {board,bag,next,p,score,lines,combo,energy,resets,fall,lock,clearing,delay}=this;
-    return JSON.stringify({version:2,size:BOARDS[this.size].slot,board,bag,next,p,score,lines,combo,energy,resets,fall,lock,clearing,delay});
+    return {version:2,size:BOARDS[this.size].slot,board,bag,next,p,score,lines,combo,energy,resets,fall,lock,clearing,delay};
   }
   restore(s){
     const bounded=(v,max)=>Number.isInteger(v)&&v>=0&&v<=max;
@@ -203,11 +205,14 @@ class LakeGame{
        !s.board.every(r=>r.length===this.width&&r.every(i=>bounded(i,FORMS.length))) ||
        !Array.isArray(s.bag)||s.bag.length>BAG.length ||
        ![...s.bag,s.next].every(i=>bounded(i,FORMS.length-1)) ||
-       !validPiece(s.p) || !bounded(s.energy,4) || !bounded(s.resets,10) ||
+       !validPiece(s.p) || !bounded(s.energy,this.capacity) || !bounded(s.resets,10) ||
        ![s.score,s.lines,s.combo].every(n=>bounded(n,Number.MAX_SAFE_INTEGER))||
        ![s.fall,s.lock].every(n=>Number.isFinite(n)&&n>=0&&n<=1000))throw Error('存档损坏');
     for(const k of ['board','bag','next','p','score','lines','combo','energy','resets','fall','lock'])this[k]=s[k];
     this.clearing=this.board.flatMap((row,i)=>row.every(Boolean)?[i]:[]);
+    this.checkPosition(s);
+  }
+  checkPosition(s){
     if(this.clearing.length){
       if(this.clearing.length>3||JSON.stringify(this.clearing)!==JSON.stringify(s.clearing)||
          !s.p.cells.every(([x,y])=>this.board[s.p.y+y]?.[s.p.x+x]===s.p.id+1))throw Error('消行无效');

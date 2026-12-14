@@ -27,6 +27,17 @@ function tone(note,length,volume,type='triangle',delay=0){
 }
 function sound(name,combo=0){
   if(!settings.fx)return;
+  const special={
+    bomb:[[48,35,31,24],.27,'sawtooth'],
+    bolt:[[92,61,98,70,89],.07,'square'],
+    laser:[[96,88,81,73,62,52],.10,'triangle'],
+    repair:[[67,71,74,79,86],.22,'sine']
+  }[name];
+  if(special){
+    const [keys,length,wave]=special;
+    keys.forEach((note,i)=>tone(note,length,.06,wave,i*(name==='repair'?.062:.033)));
+    return;
+  }
   const notes={
     left:[64],right:[67],cw:[72,79],ccw:[79,72],place:[45,40],star:[76,81,88,93],
     end:[67,64,60,55,48],open:[74,79],start:[60,64,67,72],level:[79,83,86,91],

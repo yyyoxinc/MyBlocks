@@ -26,7 +26,7 @@ def page(w,h,touch=False):
 def overlap(t):
     # Check all visible primary controls and playfield, including portrait and split panes.
     return t.evaluate("""()=>{
-      const list=[...document.querySelectorAll('button:not(dialog button),#well,.details .frame, .score,.next,.keys,.identity,.brand')].map(e=>[e.id||e.className||e.dataset.act||e.dataset.do,e.getBoundingClientRect()]).filter(([,r])=>r.width*r.height);
+      const list=[...document.querySelectorAll('button:not(dialog button),#well,.details .frame, .score,#purple,.next,.keys,.identity,.brand')].map(e=>[e.id||e.className||e.dataset.act||e.dataset.do,e.getBoundingClientRect()]).filter(([,r])=>r.width*r.height);
       let issues=[];
       list.forEach(([name,r],i)=>{
         if(r.x<-.1||r.y<-.1||r.right>innerWidth+.1||r.bottom>innerHeight+.1)issues.push('offscreen '+name);
@@ -44,24 +44,139 @@ def overlap(t):
       return issues;
     }""")
 
-def layouts():
+def layouts(mode="classic"):
     for touch,sets in [(False,[(1920,1080),(1440,900),(1366,768),(1280,960),(1024,768),(900,800),(1024,1024)]),
                        (True,[(390,844),(375,667),(320,568),(360,800),(430,932),(768,1024),(820,1180),(844,390),(667,375),(568,320),(1024,768),(900,800),(915,412)])]:
         t=page(*sets[0],touch)
         for play in ('menu',0,1,2,3):
             if play!='menu':
                 if play:
-                    t.keyboard.press('p');t.click('dialog [data-do=home]');t.click('#fresh')
-                else:t.click('#start')
+                    t.keyboard.press('p');t.click('dialog [data-do=home]');t.click('#fresh');t.click(f'[data-mode={mode}]')
+                else:t.click('#start');t.click(f'[data-mode={mode}]')
                 t.click(f'[data-size="{play}"]');t.click('#go')
             for right in ([False] if play=='menu' else [False,True]):
                 if t.evaluate('settings.rightBoard')!=right:t.keyboard.press('l')
                 for w,h in sets:
                     t.set_viewport_size(dict(width=w,height=h))
                     issues=overlap(t)
-                    if issues:errors.append(('layout',touch,play,right,w,h,issues))
+                    if issues:errors.append(('layout',mode,touch,play,right,w,h,issues))
         t.close()
-    print('layout matrix completed',flush=True)
+    print(mode,'layout matrix completed',flush=True)
+
+def fun_layouts():
+    layouts('fun')
+
+def fun_mode():
+    t=page(390,844,True)
+    t.tap('#start');t.tap('[data-do=guide]')
+    assert t.locator('.powerCard').count()==4
+    t.tap('[data-do=back]');t.tap('[data-mode=fun]');t.tap('#go')
+    assert t.evaluate('game instanceof FunGame && game.capacity===5')
+    assert t.is_visible('#purple') and t.locator('#meter em').count()==5
+    for i in range(5):t.tap('[data-act=drop]')
+    assert t.inner_text('#specialText')=='奇趣 6/6'
+    k=t.evaluate('game.nextPower')
+    assert k in ('bomb','bolt','laser','repair')
+    t.tap('[data-act=drop]')
+    assert t.evaluate('game.power')==k
+    t.tap('[data-act=drop]')
+    t.wait_for_function('!game.busy')
+    assert t.evaluate('game.target===12 && game.progress===1')
+    t.evaluate('game.energy=game.capacity;update()')
+    t.tap('#star')
+    assert t.evaluate('page==="skills" && !playing()')
+    state=t.evaluate('game.snapshot()')
+    t.wait_for_timeout(120)
+    assert t.evaluate('game.snapshot()')==state
+    t.tap('[data-do=back]')
+    assert t.evaluate('playing() && game.energy===5')
+    t.keyboard.press('x');t.keyboard.press('3')
+    assert t.evaluate('game.power==="laser" && game.fromSkill && !game.energy')
+    t.tap('#pause');t.tap('dialog [data-do=settings]');t.tap('[data-do=range]')
+    t.tap('[data-do=back]');t.tap('[data-do=home]');t.reload()
+    t.tap('#start')
+    assert t.evaluate('settings.ghost && !settings.range && game.power==="laser" && game.fromSkill')
+    # Suspend in the middle of a deterministic two-wave chain, then continue via the home screen.
+    t.evaluate("""()=>{
+      game.board.forEach(row=>row.fill(0));
+      game.lines=game.score=game.combo=0;
+      game.board.at(-1).fill(1,1);
+      game.board.at(-2)[0]=1;
+      game.board.at(-4).fill(1);game.board.at(-4)[1]=0;
+      game.board.at(-8)[1]=1;
+      game.p.x=1;game.p.y=0;
+      game.p.y=game.landing();game.place();
+      game.tick(strikeTime);game.tick(10);
+      if(!game.clearing.length)throw Error('no chain');
+      sheet('pause');
+    }""")
+    t.reload();t.tap('#start')
+    t.wait_for_function('!game.busy')
+    assert t.evaluate('[game.lines,game.score,game.energy]')==[2,325,0]
+    assert t.inner_text('#points')=='00325'
+    for power in ('bomb','repair','bolt'):
+        t.evaluate('game.energy=game.capacity;update()')
+        t.tap('#star');t.tap(f'[data-power={power}]')
+        assert t.evaluate('game.power')==power
+        t.tap('[data-act=drop]');t.wait_for_function('!game.busy')
+    t.tap('#pause');t.tap('dialog [data-do=help]');t.tap('[data-do=guide]')
+    t.tap('[data-do=back]');t.tap('[data-do=back]')
+    assert t.evaluate('page==="pause"')
+    t.close()
+    print('fun touch, preview, four skills, cancel, shortcut, guide, range toggle and mid-chain reload OK',flush=True)
+
+def eight_slots():
+    t=page(1280,720)
+    for name,base in [('classic',100),('fun',200)]:
+        for i in range(4):
+            t.click('#fresh' if t.is_visible('#fresh') else '#start')
+            t.click(f'[data-mode={name}]');t.click(f'[data-size="{i}"]');t.click('#go')
+            assert t.evaluate('game.size')==i and t.evaluate('mode')==name
+            assert t.is_visible('#purple')==(name=='fun')
+            # Force a blocked spawn to exercise the record path, then save a different new run.
+            t.evaluate("""n=>{
+              game.score=n;
+              game.board[0].fill(1,1);
+              game.spawn();
+            }""",base+i)
+            assert t.evaluate('page==="end"')
+            t.click('[data-do=yes]')
+            t.evaluate('n=>{game.score=n}',base*10+i)
+            t.keyboard.press('p');t.click('dialog [data-do=home]')
+    t.reload()
+    t.click('[data-do=records]')
+    for name,base in [('fun',200),('classic',100)]:
+        t.click(f'[data-records={name}]')
+        for i in range(4):
+            t.click(f'[data-size="{i}"]')
+            assert int(t.inner_text('#record .result'))==base+i
+            assert t.evaluate('i=>JSON.parse(slots[i].save).score',i)==base*10+i
+    t.click('[data-do=back]');t.click('#start')
+    assert t.evaluate('game instanceof FunGame && game.size===3 && game.score===2003')
+    t.keyboard.press('p');t.click('dialog [data-do=home]')
+    t.click('#fresh');t.click('[data-mode=classic]');t.click('#go')
+    assert t.evaluate('!(game instanceof FunGame) && game.size===3 && game.score===1003')
+    t.close()
+    print('eight independent saves and records, resume and switching modes OK',flush=True)
+
+def fun_panels():
+    for w,h,touch in [(320,568,True),(375,667,True),(390,844,True),(568,320,True),(844,390,True),(1280,720,False)]:
+        t=page(w,h,touch)
+        problems=t.evaluate("""()=>{
+          const problems=[];
+          selectMode('fun');choice=0;start(true);
+          for(const id of ['skills','guide','settings','records','modes']){
+            sheet(id);
+            const panel=$('sheet');
+            if(panel.scrollHeight>panel.clientHeight+1 || panel.scrollWidth>panel.clientWidth+1)
+              problems.push([id,panel.scrollHeight-panel.clientHeight,panel.scrollWidth-panel.clientWidth]);
+            if(panel.querySelectorAll('button').length<1)problems.push([id,'button']);
+          }
+          return problems;
+        }""")
+        if problems:errors.append((w,h,problems))
+        t.close()
+    print('mode, skills, guide, settings and record panel sizes checked',flush=True)
 
 def switch_layout():
     for w,h,touch in [(320,568,True),(390,844,True),(568,320,True),(900,800,True),(1280,720,False)]:
@@ -72,7 +187,7 @@ def switch_layout():
         assert t.inner_text('#toast')=='棋盘在右侧'
         t.reload()
         assert t.get_attribute('#layout','aria-label')=='棋盘移到左侧'
-        click('#start');click('#go')
+        click('#start');click('[data-mode=classic]');click('#go')
         t.keyboard.press('Space')
         initial=t.locator('#board').bounding_box()
         state='JSON.stringify([game.board,game.score,game.p.id,game.p.x,game.next,settings.gear])'
@@ -111,7 +226,7 @@ def desktop():
     t.click('nav [data-do=help]');t.click('dialog [data-do=back]')
     t.click('[data-do=settings]');t.click('dialog [data-do=music]');key('Escape')
     assert t.evaluate('settings.music')==False
-    key('Enter');key('Enter')
+    key('Enter');key('Enter');key('Enter')
     assert t.is_visible('#board')
     t.wait_for_function("audio?.state==='running'")
     key('m');assert t.evaluate('settings.muted')
@@ -146,7 +261,7 @@ def desktop():
 
 def touch():
     t=page(390,844,True)
-    t.tap('#start');t.tap('#go')
+    t.tap('#start');t.tap('[data-mode=classic]');t.tap('#go')
     x=t.evaluate('game.p.x')
     t.tap('[data-act=left]');assert t.evaluate('game.p.x')==x-1
     t.tap('[data-act=right]');t.tap('[data-act=soft]')
@@ -164,7 +279,7 @@ def touch():
     print('touch pad, board drag, quick swipe OK',flush=True)
 
 def star():
-    t=page(1440,900);t.click('#start');t.click('[data-size="0"]');t.click('#go')
+    t=page(1440,900);t.click('#start');t.click('[data-mode=classic]');t.click('[data-size="0"]');t.click('#go')
     t.evaluate("""()=>{
       game.energy=3;game.board[13].fill(2);game.board[13][3]=0;
       game.p={x:3,y:0,id:5,cells:FORMS[5]};game.next=0;update()
@@ -180,7 +295,7 @@ def storage():
     t.evaluate('localStorage.setItem("my-blocks.v1.save.2","broken")');t.reload()
     t.tap('#start');assert t.is_visible('#board')
     t.tap('#pause');t.tap('[data-do=home]')
-    t.tap('#fresh');t.tap('dialog [data-do=new]');t.tap('[data-do=cancel]');t.tap('[data-do=back]')
+    t.tap('#fresh');t.tap('[data-mode=classic]');t.tap('dialog [data-do=new]');t.tap('[data-do=cancel]');t.tap('[data-do=back]');t.tap('[data-do=back]')
     assert t.is_visible('#home')
     t.close()
     # Fresh blank context, no origin storage, no network. Inject standalone markup.
@@ -191,7 +306,7 @@ def storage():
     t.set_content((root/'dist/index.html').read_text(),wait_until='load')
     t.evaluate('document.fonts.ready')
     assert t.evaluate("offlineStorage && !!document.fonts.check('12px Pixel')")
-    t.keyboard.press('Enter');t.keyboard.press('Enter');t.keyboard.press('Space');t.keyboard.press('p')
+    t.keyboard.press('Enter');t.keyboard.press('Enter');t.keyboard.press('Enter');t.keyboard.press('Space');t.keyboard.press('p')
     score=t.inner_text('#points')
     assert int(score)>0
     t.click('dialog [data-do=home]');t.click('#start')
@@ -207,7 +322,7 @@ def fullscreen():
     print('full screen on/off OK',flush=True)
 def presets():
     t=page(390,844,True)
-    t.tap('#start')
+    t.tap('#start');t.tap('[data-mode=classic]')
     assert t.get_attribute('[data-size="1"]','aria-pressed')=='true'
     assert t.get_attribute('[data-gear="2"]','aria-pressed')=='true'
     for i in range(1,6):
@@ -227,18 +342,18 @@ def presets():
         t.keyboard.press('1');assert t.evaluate('settings.gear')==1
         assert t.evaluate('game.snapshot()')==snap
         t.tap('[data-gear="5"]')
-        t.tap('dialog [data-do=home]');t.tap('#fresh')
+        t.tap('dialog [data-do=home]');t.tap('#fresh');t.tap('[data-mode=classic]')
     assert t.locator('.boards .hasSave').count()==4
     t.tap('[data-do=back]');t.reload()
     assert t.evaluate('settings.gear===5 && settings.size===3')
-    t.tap('#fresh')
+    t.tap('#fresh');t.tap('[data-mode=classic]')
     for i in [3,2,0,1]:
         t.tap(f'[data-size="{i}"]')
         assert t.inner_text('#go')=='继续游戏'
         t.tap('#go');assert t.evaluate('game.size')==i
         assert t.evaluate('game.board.flat().some(Boolean)')
         if i!=1:
-            t.tap('#pause');t.tap('dialog [data-do=home]');t.tap('#fresh')
+            t.tap('#pause');t.tap('dialog [data-do=home]');t.tap('#fresh');t.tap('[data-mode=classic]')
     for _ in range(30):
         t.keyboard.press('Space')
         if t.is_visible('dialog'):break
@@ -282,7 +397,7 @@ def upgrade():
     assert t.evaluate('settings.size===1 && settings.gear===4 && slots[1].stats.score===817')
     t.tap('#start')
     assert t.evaluate('game.width===12 && game.score===275 && game.board[21][11]===3')
-    t.tap('#pause');t.tap('[data-do=home]');t.tap('#fresh')
+    t.tap('#pause');t.tap('[data-do=home]');t.tap('#fresh');t.tap('[data-mode=classic]')
     assert t.locator('.hasSave b').all_text_contents()==['标准']
     t.tap('[data-size="2"]');t.tap('#go');t.tap('[data-act=drop]')
     assert t.evaluate('slots[2].stats.games===0 && JSON.parse(load("save.3")).size===3')
@@ -295,7 +410,7 @@ def upgrade():
 
 def large():
     t=page(390,844,True)
-    t.tap('#start')
+    t.tap('#start');t.tap('[data-mode=classic]')
     assert t.locator('.boards b').all_text_contents()==['迷你','标准','超阶','你确定?']
     t.tap('[data-size="3"]');t.tap('#go')
     for w,h in [(390,844),(568,320)]*2:
@@ -314,7 +429,7 @@ def large():
             t.mouse.move(x+side*(r['width']/2+12),y+100,steps=2);t.mouse.up()
             assert t.evaluate('game.board[89].indexOf(6)')==(0 if side<0 else 49)
     t.keyboard.down('ArrowLeft');t.wait_for_function('game.p.x===0');t.keyboard.up('ArrowLeft')
-    t.tap('#pause');t.tap('[data-do=home]');t.tap('#fresh')
+    t.tap('#pause');t.tap('[data-do=home]');t.tap('#fresh');t.tap('[data-mode=classic]')
     for w,h in [(320,568),(390,844),(568,320),(667,375),(1280,720)]:
         t.set_viewport_size(dict(width=w,height=h))
         assert t.evaluate("""()=>{
@@ -370,7 +485,7 @@ def gestures():
     t.tap('[data-gear="5"]')
     assert t.text_content('#rate')=='启示录 · 10x'
     t.tap('[data-gear="2"]')
-    t.tap('[data-do=back]');t.tap('#start');t.tap('[data-size="1"]');t.tap('#go')
+    t.tap('[data-do=back]');t.tap('#start');t.tap('[data-mode=classic]');t.tap('[data-size="1"]');t.tap('#go')
     r=t.locator('#board').bounding_box()
     x,y=r['x']+r['width']/2,r['y']+r['height']/4
     step=r['width']/12
@@ -407,7 +522,7 @@ def gestures():
 with server() as url,sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=shutil.which('chromium'))
     try:
-        for check in [layouts,switch_layout,desktop,touch,star,storage,fullscreen,presets,migration,upgrade,large,guides,gestures]:
+        for check in [layouts,fun_layouts,fun_mode,eight_slots,fun_panels,switch_layout,desktop,touch,star,storage,fullscreen,presets,migration,upgrade,large,guides,gestures]:
             if len(sys.argv)==1 or check.__name__ in sys.argv:check()
     finally:
         b.close()

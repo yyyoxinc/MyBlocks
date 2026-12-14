@@ -205,7 +205,11 @@ function paintBoard(g,dt,effects){
         c.strokeRect(x+1,y+1,14,14);c.setLineDash([]);
       }
     }
-    p.cells.forEach(([x,y])=>block(c,(p.x+x)*16,(p.y+y)*16,p.id));
+    if(g.power){
+      if(settings.range)drawArea(c,g,land,grid,effects);
+      if(W>=50)rect(c,p.x*16,p.y*16,16,16,powerColors[g.power]);
+      powerIcon(c,g.power,p.x*16,p.y*16,16,effects&&Math.floor(performance.now()/135)%2);
+    }else p.cells.forEach(([x,y])=>block(c,(p.x+x)*16,(p.y+y)*16,p.id));
   }
   for(const r of g.clearing){
     c.globalAlpha=Math.min(1,g.delay/125);
@@ -223,6 +227,7 @@ function paintBoard(g,dt,effects){
     }
     c.globalAlpha=1;trail.time-=dt;if(trail.time<=0)trail=null;
   }
+  if(g.phase==='strike')drawStrike(c,g,effects);
   if(effects)for(const s of sparks){
     s.x+=s.dx*dt;s.y+=s.dy*dt;s.dy+=.00023*dt;s.ttl-=dt;
     c.globalAlpha=Math.min(1,Math.max(0,s.ttl/160));rect(c,Math.floor(s.x),Math.floor(s.y),2,2,s.color);
@@ -234,9 +239,10 @@ function burst(x,y,palette,count){
   for(let i=0;i<count;i++)sparks.push({x,y,color:palette[i%palette.length],
     dx:Math.random()*.09-.045,dy:-.03-Math.random()*.065,ttl:200+Math.random()*450});
 }
-function paintNext(id){
+function paintNext(id,power){
   const cells=FORMS[id],c=preview;
   c.setTransform(3,0,0,3,0,0);
   c.clearRect(0,0,64,48);
+  if(power){powerIcon(c,power,12,4,40,settings.motion&&Math.floor(performance.now()/135)%2);return}
   for(const [x,y] of cells)block(c,32-widthOf(cells)*8+x*16,24-heightOf(cells)*8+y*16,id);
 }

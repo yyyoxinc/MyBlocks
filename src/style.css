@@ -225,6 +225,9 @@ dialog:has(.boards){width:min(94vw,20em)}
 .noHaptics{color:#d6b8d4;font-size:.77em;margin:.7em auto}
 #sheet:has(#sensitivity) .speedLabel{margin-top:.5em}
 #sheet:has(#sensitivity) .row{min-height:2.12em}
+@media(min-height:631px){
+  #modal:has(#sensitivity){font-size:clamp(17px,2.65dvh,29px)}
+}
 @media(max-height:630px){
   #sheet:has(#sensitivity){padding:1.1em 1.2em}
   #sheet:has(#sensitivity) h2{margin-bottom:.22em}
@@ -232,7 +235,13 @@ dialog:has(.boards){width:min(94vw,20em)}
   #sheet:has(#sensitivity) .speedLabel{margin-bottom:0}
   #sheet:has(#sensitivity) #speeds{margin-bottom:0}
 }
-@media(max-height:500px) and (orientation:landscape){
+@media(max-height:630px) and (orientation:portrait){
+  #modal:has(#sensitivity,.tabs,.powers){font-size:clamp(15px,2.88dvh,18px)}
+  #sheet:has(.tabs,.powers){padding-block:1.05em}
+  #sheet:has(.tabs,.powers) h2{margin-bottom:.38em}
+  #sheet:has(#sensitivity) #sensitivity{margin-bottom:.2em}
+}
+@media(max-height:550px) and (orientation:landscape){
   dialog:has(#sensitivity){width:min(94vw,35em)}
   #sheet:has(#sensitivity){display:grid;grid-template-columns:1fr 1fr;column-gap:1em;align-items:center}
   #sheet:has(#sensitivity) h2,#sheet:has(#sensitivity) [data-do=back]{grid-column:1/-1}
@@ -275,4 +284,75 @@ dialog:has(.boards){width:min(94vw,20em)}
   #sheet:has([data-do=resume]){display:grid;grid-template-columns:1fr 1fr;gap:.4em .6em}
   #sheet:has([data-do=resume]) :is(h2,.speedLabel,#speeds){grid-column:1/-1;margin:0}
   #sheet:has([data-do=resume]) button{margin:0}
+}
+
+/* Mode and skill selection */
+#modal:has(.modeCard),#modal:has(.powers){width:min(94vw,20em)}
+.modeCard{min-height:5.35em;display:grid;grid-template-columns:4.4em 1fr 1em;gap:.65em;text-align:left;padding:0 1em var(--d)}
+.modeCard canvas{width:4.4em}
+.modeCard b{font-size:1.22em;color:#ffdc80}
+.modeCard small{position:static;display:block;font-size:.76em;letter-spacing:0;margin-top:.58em}
+.modeCard[data-mode=classic]:after{background:linear-gradient(#327390 0 var(--p),#29415e var(--p),#24204b)}
+.modeCard[data-mode=fun]:after{background:linear-gradient(#a065cd 0 var(--p),#64377d var(--p),#321d49)}
+.modeCard[data-mode=fun] b{color:#ffc3ff}
+.modeCard[data-mode=fun]:before{background:#ec9afe}
+.modeCard[data-mode=classic]:before{background:#69ece3}
+.modeCard[data-mode=classic] b{color:#9ef4e9}
+.modeCard:focus-visible{filter:brightness(1.15)}
+.modeCard:focus-visible:before{background:#fffac0}
+.modeCard+[data-do=guide]{margin-top:.9em;color:#f1b3ff}
+.tabs,.powers{display:grid;grid-template-columns:1fr 1fr;gap:.4em}
+.tabs{margin-bottom:.55em}
+.tabs button{margin:0;min-height:2.1em}
+.powerCard{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:.25em;padding:.7em 0 .9em;margin:0}
+div.powerCard{background:#181431;box-shadow:inset 0 0 0 var(--px) #483059;padding:.4em 0}
+.powerCard canvas{width:2.4em}
+.powerCard b{color:var(--accent);font-size:1.18em}
+.powerCard span{font-size:.78em}
+button.powerCard:before{background:var(--accent)}
+button.powerCard kbd{position:absolute;top:.8em;left:.8em;color:var(--accent);font-size:.8em;background:#170f2a;box-shadow:0 var(--px) #483059}
+@media(pointer:coarse){button.powerCard kbd{display:none}}
+#sheet:has(.powers) p{font-size:.82em}
+#purple{display:grid;justify-items:stretch;text-align:center;color:#efbdff;gap:calc(.8 * var(--u));padding:calc(1.8 * var(--u)) calc(3 * var(--u)) calc(2.2 * var(--u));font-size:calc(3 * var(--u));width:72%}
+#track{background:#4c3568;height:.43em;box-shadow:0 var(--px) #150e2b}
+#track span{display:block;height:100%;background:linear-gradient(#fac1ff 35%,#c26bee 35%)}
+#purple.charged:before{background:#feacff}
+#purple.charged{color:#fff9ae}
+#game.fun #star.ready:before{background:#fff47a}
+#game.fun #star.ready:after{background:linear-gradient(#744292,#411b61)}
+@media(orientation:portrait){
+  #game.fun .score{transform:translateY(calc(-43 * var(--s)))}
+  #game.fun .details .frame{height:calc(15 * var(--s))}
+  #game.fun .details .frame:nth-child(1){transform:translateY(calc(-25 * var(--s)))}
+  #game.fun .details .frame:nth-child(2){transform:translateY(calc(-8 * var(--s)))}
+  #game.fun .next{height:calc(23 * var(--s));transform:translateY(calc(13 * var(--s)))}
+  #game.fun #nextLabel{font-size:.86em}
+  #game.fun #preview{width:calc(16 * var(--s))}
+  #game.fun #star{transform:translateY(calc(32.5 * var(--s)))}
+  #game.fun #meter{gap:1px}
+  #game.fun em{width:calc(2 * var(--s))}
+  #game.fun #purple{grid-area:2/2;align-content:center;--px:2px;width:calc(25 * var(--s));height:calc(14 * var(--s));transform:translateY(calc(47.5 * var(--s)));font-size:calc(3.9 * var(--s));gap:var(--px);padding:0 .68em var(--px)}
+  #game.fun.rightBoard #purple{grid-column:1}
+}
+@media(orientation:landscape){
+  #game.fun .stats{gap:calc(1.2 * var(--u))}
+  #game.fun .brand{margin-bottom:0}
+  #game.fun #meter{gap:calc(.38 * var(--u))}
+  #game.fun em{width:calc(2.3 * var(--u))}
+  #game.fun #nextLabel{font-size:.86em}
+}
+@media(max-width:350px){
+  .modeCard{grid-template-columns:3.6em 1fr 1em;gap:.38em;padding-inline:.66em}
+  .modeCard small{font-size:.71em}
+  #sheet:has(.powers){padding:1em}
+}
+@media(max-height:550px) and (orientation:landscape){
+  #modal:has(.modeCard),#modal:has(.powers){font-size:clamp(14px,3.9dvh,18px);width:min(94vw,35em)}
+  #sheet:has(.modeCard){display:grid;grid-template-columns:1fr 1fr;gap:.48em}
+  #sheet:has(.modeCard) h2{grid-column:1/-1}
+  #sheet:has(.modeCard) button{margin:0}
+  .modeCard{padding-inline:.6em;grid-template-columns:3.5em 1fr 1em;gap:.3em}
+  .powers{grid-template-columns:repeat(4,1fr)}
+  #sheet:has(.powers) p,#sheet:has(.tabs) p{line-height:1.25}
+  #sheet:has(.tabs) .result{font-size:1.4em}
 }

@@ -1,4 +1,4 @@
-"""Run against a saved V1.9 HTML and, when available, a saved V2.0 HTML."""
+"""Run against a saved V1.9 HTML and optionally the V2.0 acceptance build."""
 import sys,shutil
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -52,8 +52,11 @@ def verify(t, url, data, works):
         studio.locator('button[data-room=shelf]').tap()
         assert '晴天' in studio.locator('.workDetail').inner_text()
         assert '已验证' in studio.locator('.workDetail').inner_text()
-        studio.locator('button[data-do=shareFile]').tap()
-        assert studio.locator('#outCode').input_value()==works['works'][0]['proof']
+        studio.locator('button[data-do=openFile]').tap()
+        assert studio.locator('[data-cut]').count()==2
+        assert t.evaluate("readObject('workshop').proof")==works['works'][0]['proof']
+        studio.locator('button[data-do=undo]').tap()
+        assert t.evaluate("readObject('workshop')")==works
         studio.locator('button[data-room=edit]').tap()
         assert studio.locator('[data-cut]').count()==3
     else:
@@ -66,7 +69,7 @@ def verify(t, url, data, works):
     t.keyboard.press('p');t.tap('[data-do=home]')
     t.tap('#start')
     assert t.evaluate("view==='game' && mode==='fun' && game.carryStacks")
-    print('V1.9'+(' → V2.0' if works else '')+' → V'+version+' real HTML upgrade, endless and campaign saves'+(', verified work and edited draft' if works else '')+' OK')
+    print('V1.9'+(' → V2.0 acceptance' if works else '')+' → V'+version+' real HTML upgrade, endless and campaign saves'+(', verified work and edited draft' if works else '')+' OK')
 
 if __name__=='__main__':
     if len(sys.argv) not in [2,3]:

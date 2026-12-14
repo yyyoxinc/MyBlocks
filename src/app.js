@@ -2,7 +2,9 @@ const modal=$('modal');
 const storagePrefix='my-blocks.v1.';
 let memory={},offlineStorage=false;
 function load(key){
-  if(offlineStorage)return memory[key];
+  // A write quota error may precede the first visit to the workshop. Existing
+  // records can still be read. Never replace changes held only in memory.
+  if(offlineStorage&&Object.hasOwn(memory,key))return memory[key];
   try{return memory[key]=localStorage.getItem(storagePrefix+key)}catch{offlineStorage=true;return memory[key]}
 }
 function write(key,value){

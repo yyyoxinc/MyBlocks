@@ -2,6 +2,7 @@ function idleStudio(){}
 function scheduleFrame(){} // The main loop schedules the next frame.
 function soundChanged(){saveSettings()}
 function enter(){
+  syncLibrary(true);
   decorate(root);gesture=null;sparks=[];trail=null;cursor=null;lastLight=-Infinity;
   chapterBackground(1,$('chapterSky'));
   selectRoom('edit');
@@ -26,6 +27,9 @@ window.addEventListener('resize',()=>{
   gesture=cursor=null;
   chapterBackground(1,$('chapterSky'));
   if(!run&&room==='edit')showBoard(draft,true);
+});
+window.addEventListener('storage',()=>{
+  if(view==='studio'&&room==='shelf'&&!run&&!modal.open&&syncLibrary())refresh();
 });
 function unfocused(){
   if(view==='studio'){finishStroke();pauseRun()}

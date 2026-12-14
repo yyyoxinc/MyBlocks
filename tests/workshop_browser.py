@@ -246,5 +246,67 @@ def workshop_layouts():
         t.close()
     print('integrated workshop layouts and both sides checked',flush=True)
 
+def two_tabs():
+    import browser
+    ctx=browser.b.new_context(viewport={'width':1024,'height':768})
+    a=ctx.new_page();a.set_default_timeout(4200)
+    a.on('pageerror',lambda e:errors.append(str(e)))
+    a.goto(browser.url)
+    b=ctx.new_page()
+    b.set_default_timeout(4200)
+    b.on('pageerror',lambda e:errors.append(str(e)))
+    b.goto(a.url)
+    first=open_studio(a);second=open_studio(b)
+    go(first,'save');save(first,'晚霞')
+    original=book(a)
+    go(second,'home')
+    assert book(b)==original
+    second=open_studio(b)
+    go(second,'save')
+    first.locator('[data-add=bomb]').click()
+    go(first,'save');save(first,'晚霞')
+    save(second,'旧窗口')
+    assert [w['name'] for w in book(a)['works']]==['晚霞']
+    assert len(book(b)['works'][0]['draft']['queue'])==3
+    go(second,'save')
+    assert second.locator('[data-do=copySave]').count()==0
+    save(second,'另一份')
+    assert [w['name'] for w in book(a)['works']]==['另一份','晚霞']
+    first.locator('[data-add=laser]').click()
+    assert len(book(a)['works'])==2 and len(book(a)['draft']['queue'])==4
+    room(second,'shelf')
+    go(second,'rename');save(second,'另一艘船')
+    assert len(book(a)['draft']['queue'])==4
+    go(second,'home');go(first,'home')
+    second=open_studio(b)
+    assert second.locator('[data-cut]').count()==4
+    go(second,'home')
+    a.evaluate('book[1].best={stars:3,steps:1,ms:2400};storeStage(1)')
+    b.click('#challenges');b.click('[data-stage="1"]');b.click('[data-do=launchQuest]')
+    assert a.evaluate("readObject('quest.1').best.stars")==3
+    ctx.close()
+    print('two tabs, stale update, concurrent rename and best record preserved OK',flush=True)
+
+def storage_limit():
+    t=page(375,667,True)
+    s=open_studio(t)
+    go(s,'save');save(s,'持久保存')
+    before=book(t)
+    t.reload()
+    t.evaluate("""()=>{
+      Storage.prototype.setItem=()=>{throw new DOMException('quota','QuotaExceededError')};
+      saveSettings();
+    }""")
+    s=open_studio(t)
+    assert book(t)==before
+    s.locator('[data-add=laser]').tap()
+    go(s,'save');save(s,'暂时保留','copySave')
+    assert '当前页面' in s.locator('#note').text_content()
+    go(s,'home');s=open_studio(t)
+    assert len(book(t)['works'])==2
+    t.reload();assert book(t)==before
+    t.close()
+    print('quota failure, old works still readable and temporary copy isolated OK',flush=True)
+
 if __name__=='__main__':
-    run([editor,shelf,tools,isolation,workshop_layouts])
+    run([editor,shelf,tools,isolation,two_tabs,storage_limit,workshop_layouts])

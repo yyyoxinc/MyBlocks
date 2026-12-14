@@ -2,7 +2,39 @@
 const fileKey='workshop',perPage=4;
 let progress=openLibrary(readObject(fileKey),folio[0].draft),draft=progress.draft;
 let selected=progress.active||progress.works[0]?.id||0;
-let zoom=false;
+let zoom=false,lastFile=load(fileKey),otherDraft=null;
+// The draft is shared per browser. Keep the local canvas stable while drawing,
+// but re-read the named works before writing from a previously idle tab.
+function syncLibrary(reopen=false){
+  const raw=load(fileKey);
+  if(raw===lastFile&&!(reopen&&otherDraft))return false;
+  const fresh=openLibrary(readObject(fileKey),folio[0].draft);
+  lastFile=raw;
+  if(reopen){
+    progress=fresh;draft=fresh.draft;otherDraft=null;
+    past.length=future.length=0;
+  }else{
+    otherDraft={draft:fresh.draft,proof:fresh.proof,active:fresh.active};
+    const changed=new Set(progress.works.filter(original=>{
+      const current=findWork(fresh,original.id);
+      return !current||!same(original.draft,current.draft)||original.name!==current.name;
+    }).map(item=>item.id));
+    for(const state of [...past,...future])if(changed.has(state.active))state.active=0;
+    if(changed.has(progress.active)){
+      progress.active=0;
+      notifyPlayer('原作已在其他页面更改，请另存当前草稿');
+    }
+    if(same(fresh.draft,draft)&&fresh.proof)progress.proof=fresh.proof;
+    progress={...fresh,draft,proof:progress.proof,active:progress.active};
+  }
+  if(reopen||!selectedWork())selected=progress.active||progress.works[0]?.id||0;
+  return true;
+}
+function staleDialog(){
+  if(!syncLibrary())return false;
+  closeModal();refresh();notifyPlayer('其他页面已更新作品，请核对后再操作');
+  return true;
+}
 const activeWork=()=>findWork(progress,progress.active);
 const selectedWork=()=>findWork(progress,selected);
 const sameDraft=item=>item&&same(item.draft,draft);
@@ -19,10 +51,14 @@ function indicator(){
     run?'方块不会自动下落 · 每次直落算一步':
     room==='edit'?'自动保留草稿 · 点「保存」收入我的关卡':'关卡保存在当前设备和浏览器';
 }
-function saveStudio(){
+function saveStudio(saveDraft=true){
+  syncLibrary();
   if(!activeWork())progress.active=0;
   progress.draft=draft;
-  write(fileKey,JSON.stringify(progress));
+  if(saveDraft)otherDraft=null;
+  if(otherDraft&&!findWork(progress,otherDraft.active))otherDraft.active=0;
+  lastFile=JSON.stringify(otherDraft?{...progress,...otherDraft}:progress);
+  write(fileKey,lastFile);
   indicator();
 }
 function editCaption(){
@@ -48,6 +84,7 @@ function about(){
 function selectRoom(next){
   if(stroke)finishStroke();
   room=next;cursor=null;zoom=false;
+  if(room==='shelf')syncLibrary();
   if(room==='shelf'&&!selectedWork())selected=activeWork()?.id||progress.works[0]?.id||0;
   refresh();body.scrollTo(0,0);
 }
@@ -58,7 +95,9 @@ function refresh(){
   body.classList.toggle('onRight',settings.rightBoard);
   $('rooms').hidden=!!run;
   for(const b of $('rooms').querySelectorAll('[data-room]'))b.setAttribute('aria-pressed',String(room===b.dataset.room));
-  $('rooms').querySelector('[data-do=save]').hidden=room!=='edit';
+  const save=$('rooms').querySelector('[data-do=save]');
+  save.hidden=room!=='edit';
+  save.lastChild.textContent=offlineStorage?'暂存':activeWork()&&!sameDraft(activeWork())?'保存修改':'保存';
   $('about').innerHTML=cue(run?'pause':'help');
   $('about').title=run?'暂停':'工坊说明';
   $('about').setAttribute('aria-label',$('about').title);
@@ -106,6 +145,10 @@ function renderShelf(){
 }
 let nameMode='';
 function askName(which){
+  if(syncLibrary()){
+    refresh();
+    if(which!=='save'){notifyPlayer('作品已更新，请重新选择');return}
+  }
   nameMode=which;
   const item=which==='save'?activeWork():selectedWork();
   const label=which==='rename'?'修改名称':which==='duplicate'?'复制关卡':item?'保存修改':'保存关卡';
@@ -122,6 +165,7 @@ function askName(which){
   el.select();
 }
 function saveName(copy=false){
+  if(staleDialog())return;
   const field=$('workName');
   const original=nameMode==='save'?activeWork():selectedWork();
   let name=field.value,item;
@@ -143,7 +187,7 @@ function saveName(copy=false){
     $('nameNote').textContent=err.message;$('nameNote').className='warning';
     field.focus();field.select();return;
   }
-  closeModal();selected=item.id;saveStudio();refresh();sound('hint');
+  closeModal();selected=item.id;saveStudio(nameMode==='save');refresh();sound('hint');
   notifyPlayer(offlineStorage?'关卡仅保存在当前页面':'已保存「'+item.name+'」');
 }
 function deletePrompt(){
@@ -161,7 +205,7 @@ function roomButton(b){
   if(file){selected=+file;refresh();return}
   switch(act){
     case 'zoom':zoom=!zoom;cursor=null;refresh();body.scrollTo(0,0);break;
-    case 'home':saveStudio();leaveWorkshop();break;
+    case 'home':leaveWorkshop();break;
     case 'swap':changeSide();break;
     case 'saveAfter':runButton('exit');askName('save');break;
     case 'older':case 'newer':{
@@ -174,10 +218,12 @@ function roomButton(b){
     case 'playFile':startRun('shelf',item.draft);break;
     case 'remove':deletePrompt();break;
     case 'removeConfirmed':
+      if(staleDialog())break;
       removeWork(progress,selected);selected=progress.works[0]?.id||0;
-      closeModal();saveStudio();refresh();notifyPlayer('已删除，可恢复');break;
+      closeModal();saveStudio(false);refresh();notifyPlayer('已删除，可恢复');break;
     case 'recover':
-      try{selected=restoreWork(progress).id;saveStudio();refresh();notifyPlayer('关卡已恢复')}
+      if(staleDialog())break;
+      try{selected=restoreWork(progress).id;saveStudio(false);refresh();notifyPlayer('关卡已恢复')}
       catch(err){notifyPlayer(err.message)}
       break;
   }
@@ -185,11 +231,11 @@ function roomButton(b){
 function appKeys(e){
   if(e.key==='Escape'&&zoom&&!run){zoom=false;refresh();return true}
   if(e.key==='Escape'&&!run){
-    if(room==='edit'){saveStudio();leaveWorkshop()}else selectRoom('edit');
+    if(room==='edit'){finishStroke();leaveWorkshop()}else selectRoom('edit');
     return true;
   }
   if((e.ctrlKey||e.metaKey)&&e.code==='KeyS'){
-    if(!run&&!stroke&&!e.repeat)askName('save');
+    if(room==='edit'&&!run&&!stroke&&!e.repeat)askName('save');
     return true;
   }
   if(e.metaKey||e.ctrlKey||e.altKey||e.target.matches('textarea,input,select'))return false;
@@ -199,16 +245,20 @@ function appKeys(e){
 }
 function saveSuccess(){
   const code=makeCode(run.draft,run.game.moves);
+  const played=selected;
+  syncLibrary();
   if(run.origin==='edit'){
     progress.proof=code;
     const item=activeWork();
     if(sameDraft(item))item.proof=code;
   }else if(run.origin==='shelf'){
-    const item=selectedWork();
+    const item=findWork(progress,played);
+    if(!item||!same(item.draft,run.draft))return;
     item.proof=code;
     if(item.id===progress.active&&sameDraft(item))progress.proof=code;
   }
-  saveStudio();
+  if(otherDraft&&same(otherDraft.draft,run.draft))otherDraft.proof=code;
+  saveStudio(false);
 }
 function showResult(){
   const {game:g,origin}=run;
@@ -218,8 +268,10 @@ function showResult(){
       button('restart','重新开始')+button('exit',exitNames[origin]));
     return;
   }
+  const kept=run.origin==='edit'?progress.proof:selectedWork()?.proof&&same(selectedWork().draft,run.draft);
+  const status=!kept?'原作已变更，本次未写入。':offlineStorage?'本页已记住走法。':'已记住这条通关走法。';
   showModal('验证成功','<div class="prize">'+cue('star')+'</div>'+
-    '<p>'+g.turn+' 步完成「'+shortGoal(run.draft)+'」。已记住这条通关走法。</p>'+
+    '<p>'+g.turn+' 步完成「'+shortGoal(run.draft)+'」。'+status+'</p>'+
     (origin==='edit'?button('saveAfter','保存关卡','gold'):'')+
     button('exit',exitNames[origin],origin==='edit'?'':'gold')+button('restart','再来一次'));
 }

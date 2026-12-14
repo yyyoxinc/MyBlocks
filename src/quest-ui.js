@@ -20,18 +20,22 @@ function starGroup(n){
   return '<span class="starRow" aria-label="'+n+' 星">'+[1,2,3].map(i=>
     '<i class="'+(i<=n?'lit':'')+'">'+svg('star')+'</i>').join('')+'</span>';
 }
+function readStage(stage){
+  const {best,save}=readObject('quest.'+stage.id);
+  const validBest=[1,2,3].includes(best?.stars)&&Number.isInteger(best.steps)&&best.steps>0&&best.steps<=stage.queue.length&&
+    Number.isSafeInteger(best.ms)&&best.ms>=0;
+  return {best:validBest?best:null,save:typeof save==='string'?save:null};
+}
 function readBook(){
-  for(const stage of stages){
-    const {best,save}=readObject('quest.'+stage.id)??{};
-    const validBest=[1,2,3].includes(best?.stars)&&Number.isInteger(best.steps)&&best.steps>0&&best.steps<=stage.queue.length&&
-      Number.isSafeInteger(best.ms)&&best.ms>=0;
-    book[stage.id]={best:validBest?best:null,save:typeof save==='string'?save:null};
-  }
+  for(const stage of stages)book[stage.id]=readStage(stage);
   if(Number.isInteger(settings.quest)&&stages[settings.quest-1]&&openChapter(book,chapterOf(settings.quest)))
     stageId=settings.quest;
   chapter=chapterOf(stageId);
 }
 function storeStage(id){
+  // A paused attempt in another tab must never lower a completed record.
+  const {best}=readStage(stages[id-1]);
+  if(best&&isBetter(best,book[id].best))book[id].best=best;
   write('quest.'+id,JSON.stringify(book[id]));
 }
 function rememberQuest(){

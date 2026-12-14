@@ -51,6 +51,7 @@ def editor():
     go(s,'undo')
     draw(t,s,13,0,7)
     assert book(t)['draft']['layout']==['22222222']
+    assert '倒数第 1 行' in s.locator('.footRow .warning').text_content()
     s.locator('[data-brush="0"]').tap();draw(t,s,13,3,3)
     go(s,'zoom')
     assert book(t)['draft']['layout']==['222.2222']
@@ -144,6 +145,7 @@ def tools():
     s.locator('#rule').select_option('gems')
     go(s,'more')
     assert book(t)['draft']['goal']==['gems',2]
+    assert '2 颗' in s.locator('.footRow .warning').text_content()
     assert s.locator('[data-do=test]').is_disabled()
     queue=book(t)['draft']['queue']
     a=s.locator('[data-cut="1"]').bounding_box();b=s.locator('[data-cut="4"]').bounding_box()
@@ -246,6 +248,45 @@ def workshop_layouts():
         t.close()
     print('integrated workshop layouts and both sides checked',flush=True)
 
+def interrupted_input():
+    t=page(390,844,True)
+    s=open_studio(t)
+    def press_on(node):
+        r=node.bounding_box()
+        t.mouse.move(r['x']+r['width']/2,r['y']+r['height']/2)
+        t.mouse.down()
+    s.locator('[data-add=laser]').tap()
+    queue=book(t)['draft']['queue']
+    press_on(s.locator('[data-cut="2"]'))
+    t.mouse.move(10,10,steps=3)
+    t.evaluate("window.dispatchEvent(new Event('blur'))")
+    t.mouse.up()
+    assert book(t)['draft']['queue']==queue
+    assert not s.locator('.lift,.target').count()
+    s.locator('[data-cut="2"]').tap()
+    assert len(book(t)['draft']['queue'])==2
+    go(s,'presets');s.locator('[data-size="0"]').tap()
+    draw(t,s,13,1,7)
+    go(s,'test')
+    press_on(s.locator('.actions [data-do=left]'))
+    t.wait_for_timeout(600)
+    t.mouse.up()
+    s.locator('.actions [data-do=drop]').tap()
+    s.locator('dialog[open]').wait_for()
+    assert '验证成功' in s.locator('#heading').text_content()
+    go(s,'restart',True)
+    for _ in range(2):s.locator('.actions [data-do=left]').tap()
+    s.locator('.actions [data-do=drop]').tap()
+    s.locator('dialog[open]').wait_for()
+    assert '再试一次' in s.locator('#heading').text_content()
+    go(s,'undo',True)
+    for _ in range(3):s.locator('.actions [data-do=left]').tap()
+    s.locator('.actions [data-do=drop]').tap()
+    s.locator('dialog[open]').wait_for()
+    assert '验证成功' in s.locator('#heading').text_content()
+    t.close()
+    print('interrupted queue drag, hold-to-move, single taps and retry after loss OK',flush=True)
+
 def two_tabs():
     import browser
     ctx=browser.b.new_context(viewport={'width':1024,'height':768})
@@ -309,4 +350,4 @@ def storage_limit():
     print('quota failure, old works still readable and temporary copy isolated OK',flush=True)
 
 if __name__=='__main__':
-    run([editor,shelf,tools,isolation,two_tabs,storage_limit,workshop_layouts])
+    run([editor,shelf,tools,isolation,interrupted_input,two_tabs,storage_limit,workshop_layouts])

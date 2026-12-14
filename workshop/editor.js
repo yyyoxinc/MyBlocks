@@ -62,7 +62,7 @@ function renderEditor(){
     '<div class="goalRow"><label for="rule">'+cue('flag')+'目标</label><select id="rule">'+options+'</select>'+
     (kind==='remain'?'':'<div class="stepper">'+button('less','−','',disabled(n<=1)+' aria-label="减少目标"')+
       '<b>'+n+({gems:' 颗',lines:' 行',chain:' 轮'})[kind]+'</b>'+button('more','+','',disabled(n>=99)+' aria-label="增加目标"')+'</div>')+'</div>'+
-    '<div class="footRow"><span class="'+(issue?'warning':'')+'">'+(issue|| validationLabel())+'</span>'+
+    '<div class="footRow"><span role="status" class="'+(issue?'warning':'')+'">'+(issue|| validationLabel())+'</span>'+
       button('test',cue('play')+(progress.proof?'再玩一次':'试玩验证'),'gold',disabled(issue))+'</div></div>';
 }
 function tileAt(event){

@@ -75,6 +75,18 @@ function showBoard(d,edit=false){
   board.fillStyle='#a091c6';board.textAlign='center';board.font='9px Pixel,monospace';
   board.fillText('预留出生区',width*8,26);
   for(let i=0;i<width;i++)rect(board,i*16+2,47,11,.8,'#88649d');
+  // Mark full starting rows even when the tools are zoomed in.
+  d.layout.forEach((row,i)=>{
+    if(row.includes('.'))return;
+    const y=(height-d.layout.length+i)*16;
+    board.strokeStyle='#ffb29a';board.lineWidth=1.5;
+    board.strokeRect(.75,y+.75,width*16-1.5,14.5);
+    for(const x of [0,width*16-6]){
+      rect(board,x,y+3,6,10,'#772744');
+      rect(board,x+2,y+4,2,4,'#fff6bd');
+      rect(board,x+2,y+10,2,2,'#fff6bd');
+    }
+  });
   if(cursor){
     const {x,y}=cursor;
     board.strokeStyle=brush?'#fff3a4':'#ff9497';board.lineWidth=1.5;

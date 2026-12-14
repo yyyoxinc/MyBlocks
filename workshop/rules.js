@@ -1,5 +1,5 @@
 // A draft is plain level data. Only the four fields listed here can travel in a code.
-const workshopBase=typeof module==='undefined'?{ChallengeGame,BOARDS,powers,validStage}:
+const workshopBase=typeof module==='undefined'?{ChallengeGame,BOARDS,FORMS,powers,powerRules,validStage}:
   {...require('../src/engine'),...require('../src/fun'),...require('../src/challenge')};
 const pieceSet=[0,1,2,3,4,5,6,...workshopBase.powers];
 const targets=['remain','lines','gems','chain'];
@@ -25,15 +25,21 @@ function checkDraft(d){
 function draftIssue(d){
   if(!checkDraft(d))return '关卡格式有误';
   if(!d.queue.length)return '请添加至少一枚方块';
-  if(d.layout.some(row=>!row.includes('.')))return '每行要留一个空位';
+  const full=d.layout.slice().reverse().findIndex(row=>!row.includes('.'));
+  if(full>=0)return '倒数第 '+(full+1)+' 行需留空位';
   const [kind,n]=d.goal,board=d.layout.join(''),cells=board.replaceAll('.','').length;
   if(kind==='remain'&&!cells)return '先在棋盘上摆几格';
-  if(kind==='gems'&&board.split('8').length-1<n)return '还需要摆放晶石';
-  if(kind==='chain'&&!d.queue.some(x=>['bomb','bolt','laser','repair'].includes(x)))return '连锁需要特殊方块';
+  const missing=n-(board.split('8').length-1);
+  if(kind==='gems'&&missing>0)return '还需摆放 '+missing+' 颗晶石';
+  if(kind==='chain'){
+    if(!d.queue.some(x=>workshopBase.powers.includes(x)))return '连锁需要特殊方块';
+    if(n>1&&d.queue.every(x=>typeof x==='number'||x==='repair'))return '多轮连锁需炸弹、雷电或激光';
+  }
   if(kind==='lines'||kind==='chain'){
     const {width}=workshopBase.BOARDS[d.size];
-    const space=d.queue.reduce((sum,p)=>sum+([3,3,2,5,5,1,3][p]??(p==='repair'?d.size+2:0)),cells);
-    if(n*width>space)return '填满目标行数的格子不够';
+    const repairs=workshopBase.powerRules[d.size].repairs;
+    const space=d.queue.reduce((sum,p)=>sum+(workshopBase.FORMS[p]?.length??(p==='repair'?repairs:0)),cells);
+    if(n*width>space)return '至少还差 '+(n*width-space)+' 格';
   }
   return workshopBase.validStage(workshopStage(d))?'':'请检查目标和棋盘';
 }

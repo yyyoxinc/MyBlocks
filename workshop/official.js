@@ -72,8 +72,8 @@ function validationLabel(){
 }
 function about(){
   const paragraphs=room==='edit'?[
-    '先选画笔，再点按或拖过棋盘。顶部三行留给新方块。点「新建 / 模板」可从空白棋盘开始。换模板、清空和整笔绘制都可以撤销。',
-    '下方图标添加方块，点队列移除，拖动换序。最多八枚。选择目标后点「试玩验证」，打通会留下验证标记。试试两枚雷电分别击中左右两侧的晶石。',
+    '先选画笔，再点按或拖过棋盘。顶部三行留给新方块。标有感叹号的满行需要擦出空位。点「新建 / 模板」可从空白棋盘开始。换模板、清空和整笔绘制都可以撤销。',
+    '下方图标添加方块，点队列移除，拖动换序，也可以用 Alt 加左右方向键换序。最多八枚。连锁目标看一次落子能连续消几轮。选择目标后点「试玩验证」，打通会留下验证标记。试试两枚雷电分别击中左右两侧的晶石。',
     '草稿自动保留。点「保存」把它存成独立作品。键盘可用 Ctrl+S 保存，Ctrl+Z 撤销，数字 1 至 8 选画笔，0 擦除。聚焦棋盘后用方向键移动、空格绘制。'
   ]:[
     '选择关卡看预览。点「打开编辑」将关卡复制到草稿，只有主动保存修改才会更新原件。临时换错了，可以用编辑页的撤销返回。',
@@ -89,6 +89,7 @@ function selectRoom(next){
   refresh();body.scrollTo(0,0);
 }
 function refresh(){
+  cancelDrag();
   body.dataset.room=room;
   body.classList.toggle('playing',!!run);
   body.classList.toggle('zoom',zoom&&!run&&room==='edit');
@@ -229,7 +230,7 @@ function roomButton(b){
   }
 }
 function appKeys(e){
-  if(e.key==='Escape'&&zoom&&!run){zoom=false;refresh();return true}
+  if(e.key==='Escape'&&zoom&&!run){finishStroke();zoom=false;refresh();return true}
   if(e.key==='Escape'&&!run){
     if(room==='edit'){finishStroke();leaveWorkshop()}else selectRoom('edit');
     return true;

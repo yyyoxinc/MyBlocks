@@ -54,7 +54,7 @@ root.addEventListener('keydown',workshopKeys);
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointerdown',e=>{
   if(run){beginSwipe(e);return}
-  if(stroke||room!=='edit'||![0,2].includes(e.button))return;
+  if(dragging||stroke||room!=='edit'||![0,2].includes(e.button))return;
   const start=tileAt(e);
   if(start.y<3){notifyPlayer('顶部三行留给新方块');return}
   e.preventDefault();canvas.setPointerCapture(e.pointerId);
@@ -107,12 +107,17 @@ panel.addEventListener('pointermove',e=>{
   dragging.to=to;
   list.forEach((el,i)=>el.classList.toggle('target',i===to));
 });
+function cancelDrag(){
+  if(!dragging)return;
+  draggedButton=dragging.chip;
+  for(const el of dragging.list)el.classList.remove('lift','target');
+  dragging=null;
+}
 function dropChip(e){
   if(!dragging||dragging.id!==e.pointerId)return;
-  const {chip,list,from,to}=dragging;dragging=null;
-  for(const el of list)el.classList.remove('lift','target');
-  if(to===null)return;
-  draggedButton=chip;
+  const {chip,from,to}=dragging;
+  cancelDrag();
+  if(to===null&&e.type==='pointerup'){draggedButton=null;return}
   if(e.type==='pointerup'&&chip.isConnected&&room==='edit'&&!run)moveInQueue(from,to);
 }
 for(const evt of ['pointerup','pointercancel','lostpointercapture'])panel.addEventListener(evt,dropChip);

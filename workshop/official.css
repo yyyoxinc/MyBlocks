@@ -22,6 +22,7 @@
 .fileActions button{min-height:2.55em;font-size:.91em}
 #workName{background:#19122f;color:var(--paper);font:inherit;border:2px solid #8065a1;padding:.56em .66em;user-select:text}
 #workName:focus{outline:2px solid var(--mint)}
+#bench .actions button{touch-action:none}
 #bench .playInfo .heading h2{white-space:normal}
 #bench #sheet p{overflow-wrap:anywhere}
 .onRight #desk{grid-template-columns:1fr var(--bwidth)}

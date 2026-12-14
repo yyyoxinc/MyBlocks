@@ -39,6 +39,25 @@ test('reject incomplete, illegal and obviously impossible drafts before starting
   for(const item of folio)assert.equal(draftIssue(item.draft),'');
 });
 
+test('editor pinpoints full rows, counts missing cells and distinguishes repair from collapse',()=>{
+  const d=blankDraft(0);
+  d.layout=['12345678','........','11111111','......8.'];
+  assert.match(draftIssue(d),/倒数第 2 行/);
+  d.layout[2]='1111111.';
+  assert.match(draftIssue(d),/倒数第 4 行/);
+  d.layout=['......8.'];
+  d.goal=['gems',4];
+  assert.match(draftIssue(d),/3 颗/);
+  d.goal=['lines',1];
+  assert.match(draftIssue(d),/6 格/);
+  d.goal=['chain',2];d.layout=['1111111.','1111111.'];d.queue=['repair',0];
+  assert.match(draftIssue(d),/炸弹/);
+  d.goal[1]=1;
+  assert.equal(draftIssue(d),'');
+  d.goal[1]=2;d.queue.push('laser');
+  assert.equal(draftIssue(d),'');
+});
+
 test('canonical codes round-trip every official puzzle with a reachable proof',()=>{
   for(const stage of stages){
     const d=draftOf(stage),moves=stage.solution.map(([x,r=0])=>[x-1,r,0]);

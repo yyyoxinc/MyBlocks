@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {
   blankDraft,workshopStage,checkDraft,draftIssue,draftOf,paintTile,routeTo,
   checkedSolution,checksum,packBytes,makeCode,readCode
-}=require('../design/workshop');
+}=require('../workshop/rules');
 const {folio,dayNumber,dayStamp,dayPuzzle}=require('../design/almanac');
 const {ChallengeGame}=require('../src/challenge');
 const {stages}=require('../src/levels');

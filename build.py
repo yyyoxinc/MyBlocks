@@ -26,8 +26,10 @@ def assemble(out,template,styles,scripts):
 def build(out):
     assemble(out,'src/index.html',['src/style','src/quest'],
              ['src/'+f for f in core+['levels','quest-ui','app']])
-    assemble(out/'design','design/index.html',['design/style'],
-             ['src/'+f for f in core]+['design/'+f for f in ['workshop','almanac','studio','play']])
+    assemble(out/'design','design/index.html',['workshop/desk'],
+             ['src/'+f for f in core]+['workshop/rules','workshop/templates','design/almanac',
+              'design/studio','workshop/common','workshop/editor','workshop/share','workshop/input',
+              'workshop/play','design/start'])
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)

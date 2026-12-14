@@ -200,8 +200,8 @@ function paintShore(c,chapter){
     p(x,y,3,1,ink);p(x-2,y-1,2,1,ink);p(x+3,y-1,2,1,ink);
   }
 }
-function chapterBackground(chapter){
-  const backdrop=$('chapterSky'),enabled=Number.isInteger(chapter);
+function chapterBackground(chapter,backdrop=$('chapterSky')){
+  const enabled=Number.isInteger(chapter);
   backdrop.hidden=!enabled;
   if(!enabled)return;
   const w=Math.max(168,Math.round(320*innerWidth/innerHeight));
@@ -209,8 +209,8 @@ function chapterBackground(chapter){
   backdrop.width=w;backdrop.height=320;backdrop.dataset.scene=chapter;
   paintShore(backdrop.getContext('2d'),chapter);
 }
-function lakeLights(t){
-  const c=$('air').getContext('2d'),w=$('chapterSky').width;
+function lakeLights(t,sky=$('chapterSky'),air=$('air')){
+  const c=air.getContext('2d'),w=sky.width;
   if(c.canvas.width!==w){c.canvas.width=w;c.canvas.height=320}
   c.clearRect(0,0,w,320);
   for(let i=0;i<48;i++){

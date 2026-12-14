@@ -18,7 +18,7 @@ const icons={
   turn:'M4 1h7v1h1v1h1v1h1V2h2v7H9V7h2V5h-1V4H5v1H4v1H3v4h1v1h1v1h6v2h-1v1H4v-1H2v-2H1v-2H0V6h1V4h1V2h2z'
 };
 function svg(name){return '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="'+icons[name]+'"/></svg>'}
-function decorate(){document.querySelectorAll('[data-icon]').forEach(i=>i.innerHTML=svg(i.dataset.icon))}
+function decorate(root=document){root.querySelectorAll('[data-icon]').forEach(i=>i.innerHTML=svg(i.dataset.icon))}
 function rect(c,x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
 function sparkle(c,x,y,s){
   rect(c,x-s,y,s*2+1,1,'#fff383');
@@ -102,8 +102,8 @@ function block(c,x,y,id){
     c.save();c.translate(x+3,y+3);c.scale(.6,.6);c.fillStyle='#fffbd4';c.fill(new Path2D(icons.star));c.restore();
   }
 }
-function friends(t){
-  const c=$('friends').getContext('2d');
+function friends(t,target=$('friends')){
+  const c=target.getContext('2d');
   c.clearRect(0,0,88,32);
   const step=Math.floor(t/250)%8;
   function pal(x,y,id,blink){
@@ -172,8 +172,8 @@ function scenery(t){
 const board=$('board').getContext('2d');
 const CELL=16;
 let sparks=[],trail=null;
-function paintBoard(g,dt,effects){
-  const c=board,{width:W,height:H}=g;
+function paintBoard(g,dt,effects,c=board,swipe=gesture){
+  const {width:W,height:H}=g;
   const scale=c.canvas.width/(W*CELL);
   c.setTransform(scale,0,0,scale,0,0);
   rect(c,0,0,W*CELL,H*CELL,'#18132e');
@@ -197,7 +197,7 @@ function paintBoard(g,dt,effects){
   if(!g.busy){
     const p=g.p,land=g.landing();
     if(settings.ghost && land!==p.y){
-      const lit=gesture?.ready;
+      const lit=swipe?.ready;
       for(const [a,b] of p.cells){
         const x=(a+p.x)*16,y=(b+land)*16;
         rect(c,x+1,y+1,14,14,lit?'#ffdb68b0':W>=20?'#ffeac868':'#ffeac831');

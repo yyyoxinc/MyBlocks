@@ -1,0 +1,69 @@
+name: 发布离线游戏
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/releases/*.md']
+
+permissions: {}
+
+concurrency:
+  group: myblocks-release
+
+jobs:
+  release:
+    if: github.repository == 'yyyoxinc/MyBlocks' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: 从公开仓库取正式标签、发布说明和线上文件
+        shell: bash
+        run: |
+          git init -q
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch -q --depth=1 origin "$GITHUB_SHA" refs/heads/gh-pages:refs/remotes/origin/gh-pages
+          tag="v$(git show "$GITHUB_SHA:VERSION")"
+          [[ "$tag" =~ ^v[0-9]+(\.[0-9]+)+$ ]]
+          git show "$GITHUB_SHA:.github/releases/$tag.md" > "$RUNNER_TEMP/notes.md"
+          git fetch -q --depth=1 origin "refs/tags/$tag:refs/tags/$tag"
+          git checkout -q --detach "refs/tags/$tag"
+          test "v$(cat VERSION)" = "$tag"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+
+      - name: 验证规则并逐字节比对网页版
+        shell: bash
+        run: |
+          node --test tests/*.test.js
+          python3 build.py
+          git show origin/gh-pages:index.html | cmp - dist/index.html
+          sha256sum dist/index.html
+
+      - name: 断网验证触屏、存档及本地文件
+        shell: bash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/test-env"
+          source "$RUNNER_TEMP/test-env/bin/activate"
+          python -m pip install --quiet 'playwright>=1.50,<2'
+          ln -s "$(command -v google-chrome)" "$VIRTUAL_ENV/bin/chromium"
+          python tests/offline.py
+          python tests/offline.py --file
+          python tests/browser.py desktop touch
+
+      - name: 打包单文件和 ZIP
+        shell: bash
+        run: |
+          cp dist/index.html MyBlocks.html
+          zip -q "MyBlocks-$TAG.zip" MyBlocks.html
+          unzip -p "MyBlocks-$TAG.zip" MyBlocks.html | cmp - dist/index.html
+
+      - name: 在现有标签发布，不覆盖已有版本
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh release create "$TAG" --verify-tag --repo "$GITHUB_REPOSITORY" \
+            --title "我的方块 · V${TAG#v}" --notes-file "$RUNNER_TEMP/notes.md" \
+            MyBlocks.html "MyBlocks-$TAG.zip"

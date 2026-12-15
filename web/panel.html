@@ -1,0 +1,22 @@
+<dialog id="routes" class="frame" aria-labelledby="routeTitle">
+  <h2 id="routeTitle">线路与存档</h2>
+  <div id="routeOptions">
+    <p id="routeDescription"></p>
+    <a id="switchSite" href="{{mirror}}">切换到备用线路</a>
+    <a id="offlineGame" href="{{html}}">下载离线版</a>
+    <p id="cacheStatus" hidden>已缓存游戏。断网时可用同一浏览器重开此网址。</p>
+    <hr>
+    <p>两条线路分别存档。切换前导出存档，在另一条线路导入即可接着玩。文件只在本机处理。</p>
+    <div class="pair"><button id="exportGame">导出存档</button><button id="importGame">导入存档</button></div>
+    <input type="file" id="saveFile" accept=".json,application/json" hidden>
+    <button class="gold" id="closeRoutes" autofocus>返回游戏</button>
+  </div>
+  <div id="confirmTransfer" hidden>
+    <p id="fileInfo"></p>
+    <p>将替换本线路的进度、设置和工坊作品。请先导出本地存档，并关闭本线路的其他游戏页面。</p>
+    <button id="copyBefore">导出当前存档</button>
+    <button id="applyTransfer">确认替换并重载</button>
+    <button class="gold" id="cancelTransfer">取消</button>
+  </div>
+  <p id="fileStatus" role="status" hidden></p>
+</dialog>

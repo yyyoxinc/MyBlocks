@@ -1,0 +1,19 @@
+/* The lake is decorative. Keep the layout usable during a slow download. */
+body{background:linear-gradient(#2b2050,#82426a 34%,#e87868 52%,#46284e 60%,#271941)}
+#routeMenu{position:absolute;left:max(2vw,env(safe-area-inset-left));top:max(2.8vh,env(safe-area-inset-top));
+  min-height:40px;font-size:clamp(15px,calc(2.5 * var(--u)),21px);padding-inline:.9em}
+#routeMenu i{color:#ffde7d}
+@media(orientation:portrait){#routeMenu{left:4vw;top:max(1.5dvh,env(safe-area-inset-top))}}
+@media(max-width:360px){#routeMenu{padding-inline:.65em;gap:.35em}}
+@media(max-width:319px),(max-height:440px) and (max-aspect-ratio:5/4){#routeMenu{width:42px}#routeMenu span{display:none}}
+#routes{width:min(92vw,23em);font-size:clamp(16px,2.45vmin,21px);padding:1.4em;
+  text-align:center;max-height:90dvh;overflow:auto;overscroll-behavior:contain}
+#routes h2{margin-bottom:.4em}
+#routes p{font:inherit;line-height:1.45;text-align:left}
+#routes a{display:block;padding:.55em;color:#ffe697;background:#412c59;text-decoration:underline;
+  text-underline-offset:.22em;border:2px solid #99628c;margin:.45em 0}
+#routes a:focus-visible,#routes a:hover{background:#59396e;outline:2px solid #ffe89e}
+#routes hr{border:0;border-top:2px solid #6f4978;margin:1em auto}
+#routes .pair{gap:.55em}
+#routes button{font-size:1em;padding-inline:.5em;min-height:2.8em}
+#fileStatus,#fileInfo{color:#ffdc81}

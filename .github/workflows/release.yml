@@ -33,12 +33,20 @@ jobs:
           test "v$(cat VERSION)" = "$tag"
           echo "TAG=$tag" >> "$GITHUB_ENV"
 
-      - name: 验证规则并逐字节比对网页版
+      - name: 验证规则并核对网页对应的离线文件
         shell: bash
         run: |
           node --test tests/*.test.js
           python3 build.py
-          git show origin/gh-pages:index.html | cmp - dist/index.html
+          git show origin/gh-pages:index.html > "$RUNNER_TEMP/live.html"
+          sha=$(sha256sum dist/index.html | cut -d' ' -f1)
+          grep -Fq "<meta name=\"myblocks-offline-sha256\" content=\"$sha\">" "$RUNNER_TEMP/live.html"
+          if [[ -f web/sw.js ]]; then
+            python3 build.py --web
+            for file in dist/web/*; do
+              git show "origin/gh-pages:${file##*/}" | cmp - "$file"
+            done
+          fi
           sha256sum dist/index.html
 
       - name: 断网验证触屏、存档及本地文件

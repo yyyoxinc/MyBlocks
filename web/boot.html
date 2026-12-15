@@ -1,0 +1,54 @@
+<style>
+  html{background:#241638}
+  #launchScreen{position:fixed;inset:0;z-index:50;display:grid;place-content:center;justify-items:center;
+    text-align:center;overflow:auto;color:#fff2c6;background:linear-gradient(#25204c,#673458 65%,#281945);
+    font:16px/1.5 system-ui,sans-serif}
+  #launchScreen b{font-size:26px;letter-spacing:.13em;text-shadow:0 3px #431d2d}
+  #launchScreen p{margin:8px 0 0}
+  #launchScreen a{color:#ffe797;display:inline-block;padding:10px}
+  #launchScreen progress{width:min(72vw,245px);height:14px;margin-top:16px;accent-color:#ffd66a}
+  #launchScreen i{display:block;width:18px;height:18px;margin:0 auto 20px;background:#59e3cc;
+    box-shadow:0 -19px #ffbf4b,19px 0 #fd78a0,-19px 0 #9587ef}
+  html[data-loading] body>:not(#launchScreen){visibility:hidden}
+</style>
+<div id="launchScreen" role="status" aria-live="polite">
+  <i aria-hidden="true"></i><b>我的方块</b>
+  <progress max="3" value="1" aria-label="游戏加载进度"></progress>
+  <p id="loadStep">正在准备游戏界面…</p>
+  <div id="loadActions" hidden>
+    <a href="./" id="reloadGame">重新加载</a>
+    <a href="{{mirror}}" id="otherRoute">切到备用线路</a>
+    <a id="bootZip" href="{{backup}}">下载离线包</a>
+  </div>
+  <noscript>请在浏览器中启用 JavaScript 后重新打开游戏。</noscript>
+</div>
+<script>
+(() => {
+  const screen=document.getElementById('launchScreen'), step=document.getElementById('loadStep');
+  const actions=document.getElementById('loadActions'), route=document.getElementById('otherRoute');
+  if(location.host===new URL('{{mirror}}').host){
+    document.getElementById('bootZip').href='{{zip}}';
+    route.href='{{primary}}';route.textContent='切到主线路';
+  }
+  document.getElementById('reloadGame').onclick=e=>{e.preventDefault();location.reload()};
+  function slow(){
+    actions.hidden=false;
+    step.textContent='这次加载有点慢，可以继续等或换条线路。';
+  }
+  const timer=setTimeout(slow,5000);
+  function failed(){
+    clearTimeout(timer);actions.hidden=false;
+    step.textContent='游戏未能启动，请重试或换条线路。';
+  }
+  window.addEventListener('error',failed);
+  window.gameLoad=n=>{
+    if(n===3){
+      clearTimeout(timer);window.removeEventListener('error',failed);
+      screen.remove();delete document.documentElement.dataset.loading;delete window.gameLoad;
+    }else{
+      screen.querySelector('progress').value=n;
+      if(actions.hidden)step.textContent='正在载入游戏规则…';
+    }
+  };
+})();
+</script>

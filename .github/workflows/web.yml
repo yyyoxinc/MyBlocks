@@ -1,0 +1,44 @@
+name: 检查网页版与离线版
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['build.py', 'VERSION', 'src/**', 'web/**', 'workshop/**', 'tests/**', '.github/workflows/web.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 构建两个版本并验证规则
+        shell: bash
+        run: |
+          git init -q
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch -q --depth=1 origin "$GITHUB_SHA"
+          git checkout -q --detach "$GITHUB_SHA"
+          python3 build.py --web
+          node --test tests/*.test.js
+          sha256sum dist/index.html dist/web/*
+      - name: 验证离线文件和网页版的缓存、背景加载及存档迁移
+        shell: bash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/test-env"
+          source "$RUNNER_TEMP/test-env/bin/activate"
+          python -m pip install --quiet 'playwright>=1.50,<2'
+          ln -s "$(command -v google-chrome)" "$VIRTUAL_ENV/bin/chromium"
+          python tests/offline.py --file
+          GAME_BUILD=web python tests/web.py
+      - name: 检查键盘、触屏、首页布局、挑战和工坊
+        shell: bash
+        env:
+          GAME_BUILD: web
+        run: |
+          source "$RUNNER_TEMP/test-env/bin/activate"
+          python tests/browser.py desktop touch saved_home layouts storage
+          python tests/challenge_browser.py touch_trial
+          python tests/workshop_browser.py editor isolation storage_limit

@@ -1,6 +1,12 @@
 # 《我的方块》V2.0 测试报告
 
-测试环境为 Linux、Node.js 24、Python 3.12、Chromium 156 和 Playwright。
+## V2.0 公开发布验证
+
+[本次发布检查](https://github.com/yyyoxinc/MyBlocks/actions/runs/49566688355)从标签 `v2.0` 重建游戏。99 项规则测试均通过。Linux 上的 Chrome 通过桌面键盘和模拟触屏测试，断网时分别从拦截的首页请求和 `file://` 直接载入单文件，均能完成第一关三星、保存工坊作品并在刷新后恢复，未请求外部资源。
+
+通过未登录的 HTTPS 请求检查了 [GitHub Pages](https://yyyoxinc.github.io/MyBlocks/) 和 [Releases](https://github.com/yyyoxinc/MyBlocks/releases/tag/v2.0) 的两个附件，均返回 HTTP 200。HTML 直链与 ZIP 均以附件形式下载。ZIP 只包含 `MyBlocks.html`。网页、直接下载和解压所得的 HTML 均为 3,903,373 字节，与下方正式版校验值一致。
+
+已验证本地文件协议，未验证不同系统的文件关联、手机真机震动及所有浏览器的存档策略。以下为原版本发布时的测试记录，V2.0 的原测试环境为 Linux、Node.js 24、Python 3.12、Chromium 156 和 Playwright。
 
 ## V2.0 湖畔工坊正式版
 

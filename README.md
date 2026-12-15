@@ -2,14 +2,18 @@
 
 <p align="center">
   <a href="https://yyyoxinc.github.io/MyBlocks/"><img src=".github/buttons/play.svg" width="45%" alt="在线游玩"></a>&nbsp;&nbsp;
-  <a href="https://github.com/yyyoxinc/MyBlocks/releases/download/v2.0/MyBlocks.html"><img src=".github/buttons/download.svg" width="45%" alt="离线下载 MyBlocks.html"></a>
+  <a href="https://github.com/yyyoxinc/MyBlocks/releases/download/v2.0/MyBlocks.html"><img src=".github/buttons/download.svg" width="45%" alt="离线下载 MyBlocks.html"></a><br>
+  <a href="https://myblocks-lake.jauntycoil32.chatgpt.site/"><img src=".github/buttons/mirror.svg" width="45%" alt="备用游玩"></a>&nbsp;&nbsp;
+  <a href="https://codeload.github.com/yyyoxinc/MyBlocks/zip/9f652d4612ec5565b7cc628a6808bc6155bbe780"><img src=".github/buttons/backup.svg" width="45%" alt="备用下载 ZIP，解压后打开 index.html"></a>
 </p>
 
-**在线游玩**　用手机或电脑[打开游戏](https://yyyoxinc.github.io/MyBlocks/)，点「开始游戏」。无需安装，也不用登录 GitHub。
+**在线游玩**　手机或电脑[打开主线路](https://yyyoxinc.github.io/MyBlocks/)，点「开始游戏」。如果打不开，试试[备用线路](https://myblocks-lake.jauntycoil32.chatgpt.site/)。无需安装或登录。中国大陆网络优先用主线路，若仍打不开，可直接选「备用下载」。
 
-**离线下载**　下载 [MyBlocks.html](https://github.com/yyyoxinc/MyBlocks/releases/download/v2.0/MyBlocks.html)（3.9 MB），用 Chrome 或 Edge 打开。也可以下载 [ZIP 压缩包](https://github.com/yyyoxinc/MyBlocks/releases/download/v2.0/MyBlocks-v2.0.zip)（2.8 MB），解压后打开里面的 `MyBlocks.html`。
+**离线下载**　[下载 MyBlocks.html](https://github.com/yyyoxinc/MyBlocks/releases/download/v2.0/MyBlocks.html)（3.9 MB），用 Chrome 或 Edge 打开。下载慢时，选[备用下载 ZIP](https://codeload.github.com/yyyoxinc/MyBlocks/zip/9f652d4612ec5565b7cc628a6808bc6155bbe780)（2.8 MB），解压后打开文件夹里的 **`index.html`**。
 
-> 在线版和离线版分别存档。想接着玩，请用同一台设备、同一个浏览器，打开原网址或原文件。
+[GitHub 发布包](https://github.com/yyyoxinc/MyBlocks/releases/download/v2.0/MyBlocks-v2.0.zip) 和 [独立站下载包](https://myblocks-lake.jauntycoil32.chatgpt.site/MyBlocks-v2.0.zip) 解压后都打开 `MyBlocks.html`。所有下载方式都是同一款 V2.0 游戏。
+
+> **换线路前先导出存档。** 主线路、备用线路和离线文件分别保存进度。在原网页左上角点「线路与存档 → 导出存档」，再到新网页导入。离线文件仍使用自己的本地存档。
 
 [V2.0 正式版](https://github.com/yyyoxinc/MyBlocks/releases/tag/v2.0) · [基本操作](#基本操作) · [经典与奇趣](#经典与奇趣模式) · [挑战攻略](#新手先试这三关) · [关卡工坊](#第一次造关) · [存档说明](#存档说明)
 
@@ -131,6 +135,10 @@ V1.5 从旧版同等级的二档速度出发，乘以 1.25，再乘以当前列�
 
 每枚方块落定后、暂停或切走页面时自动保存。离开前建议暂停，再选“保存并退出”。下次在相同设备、浏览器和地址打开，点“继续游戏”。最高得分、最高消行和最高等级按已结束的各局分别统计。从 V1.8 原址升级时保留八份进度和纪录。若正式存储为空，会从同一来源的 V1.82 试玩版复制存档，不改试玩版原件。若两者都有进度，优先采用正式版。
 
+**从一条线路换到另一条**　先回到游戏首页，点左上角「线路与存档」，将 JSON 文件下载到本机。切换到目标网址，关闭该网址的其他游戏页面。若目标线路已有进度，先另存一份。点「导入存档」，核对局数、星数和作品数，再确认替换。导入会覆盖目标线路的设置、纪录、续局、挑战和工坊，文件只在本机读取。
+
+**断网后继续玩**　看到「已缓存游戏」后，用同一浏览器重新打开之前的游戏网址即可。浏览器可能清理缓存，长期离线建议下载单文件版。首次打开时若加载很慢，页面会显示重试、换线和下载入口。若连页面也无法显示，请直接使用本页的另一条链接。
+
 草稿由同一浏览器的同源页面共用，请尽量在一个页面编辑。存档只在当前浏览器里。在线版和离线版分别存档，移动文件、使用无痕窗口、清除数据都可能导致读不到旧存档。浏览器禁止存储时只能在当前页面保留进度。下载包只包含游戏，不包含个人进度。
 
 ## 项目文件
@@ -159,8 +167,14 @@ python -m http.server 3000 --bind 127.0.0.1 --directory dist
 
 可选升级测试使用 `python tests/profiles.py v1.8.html v1.82.html`，两个参数按顺序替换为对应的旧版离线文件路径。用 `python tests/upgrade_workshop.py v1.9.html v2.0-rc.html` 验证 V1.9 直升和经工坊验收版升级。浏览器允许直接访问本地文件时，可追加 `python tests/offline.py --file`。试听文件生成在 `dist/soundtrack`。
 
+### 构建和发布网页
+
+运行 `python build.py --web`，保留离线版 `dist/index.html`，同时生成独立的 `dist/web/`。将该目录作为网站根目录即可预览。用 `GAME_BUILD=web python tests/web.py` 验证断网重开、背景失败和存档迁移，完整检查见[网页测试流程](.github/workflows/web.yml)。
+
+网页版将游戏逻辑和界面像素字内嵌，湖畔背景按内容哈希命名，首屏后才加载。改界面文字后，安装 `fonttools[woff]` 并运行 `python web/prepare_font.py` 更新字体子集。更换原画时，用 Sharp 将 `assets/lake.png` 输出为 `web/lake.webp`，参数为 quality 92、smartSubsample true、effort 6。离线版继续使用原始 PNG 和完整字体。
+
+主线路将 `dist/web/` 的内容连同 `.nojekyll` 放在 `gh-pages` 根目录。备用站单独发布同一目录中的网页、背景和 `sw.js`，再放入对应版本的离线 ZIP。两站分别更新，发布后核对两个入口及下载内容。V2.0 的备用下载按钮固定指向当时仅含原版单文件和 `.nojekyll` 的归档，升级时请同步更新按钮、文字链接和构建脚本中的归档地址。
+
 ### 发布离线版
 
-`gh-pages` 的根目录只放正式版 `index.html` 和 `.nojekyll`。发布新版时，先从正式标签构建并更新该分支，核对线上游戏。然后在 `main` 中提交与 `VERSION` 和已有标签对应的发布说明（如 `.github/releases/v2.0.md`），同步更新本文的版本号和下载链接。
-
-[发布流程](.github/workflows/release.yml)会在发布说明变更时运行，也可从 Actions 手动触发。流程从正式标签重建，逐字节比对 `gh-pages` 文件，再执行规则和浏览器测试。通过后向 GitHub Releases 上传单文件 HTML 和 ZIP，不覆盖已有发布。
+先从正式标签构建、验证并更新网页。在 `main` 提交与 `VERSION` 和现有标签对应的发布说明（如 `.github/releases/v2.0.md`）。[发布流程](.github/workflows/release.yml)从正式标签重建并核对网页标注的离线版 SHA-256。对于支持网页构建的新标签，流程还会逐个比对线上分支的网页文件。规则和浏览器测试通过后向 GitHub Releases 上传 HTML 和 ZIP，保留已有版本。
